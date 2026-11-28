@@ -110,7 +110,7 @@ test.describe('Customer QR page — open table', () => {
   });
 
   test('category chip scrolls to its section', async ({ page }) => {
-    const chip = page.getByRole('button', { name: 'เครื่องดื่ม', exact: true }).first();
+    const chip = page.getByRole('button', { name: 'เบียร์', exact: true }).first();
     await chip.click();
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
