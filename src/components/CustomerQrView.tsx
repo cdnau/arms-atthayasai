@@ -3,9 +3,58 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image as ImageIcon, ShoppingCart, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { errorMessage, getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
+import { claimQrPass, errorMessage, getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
 import { getOrderTotal, type MenuCategory, type MenuItem, type Order, type RestaurantTable } from '../types/arms';
 import { OrderHistoryList } from './OrderHistoryList';
+
+// [TAG: QR_DEVICE_PASS] บัตรผ่านประจำรอบโต๊ะ ได้มาจากการยืนยันตำแหน่งว่าอยู่ในร้าน (migration 006)
+// เก็บใน localStorage ของเครื่องนี้เท่านั้น ปิดโต๊ะแล้วบัตรผ่านเก่าใช้ไม่ได้ทันที
+const passKey = (tableCode: string) => `arms-qr-pass:${tableCode}`;
+const readStoredPass = (tableCode: string): string | null => {
+  try {
+    return window.localStorage.getItem(passKey(tableCode));
+  } catch {
+    return null;
+  }
+};
+const writeStoredPass = (tableCode: string, pass: string | null) => {
+  try {
+    if (pass) window.localStorage.setItem(passKey(tableCode), pass);
+    else window.localStorage.removeItem(passKey(tableCode));
+  } catch {
+    /* private mode / storage blocked: keep pass in memory only */
+  }
+};
+
+const passErrorText = (code?: string, distance?: number) => {
+  switch (code) {
+    case 'OUT_OF_RANGE':
+      return `สั่งได้เฉพาะในร้านเท่านั้น${distance ? ` (ตอนนี้อยู่ห่างร้านประมาณ ${distance.toLocaleString()} ม.)` : ''}`;
+    case 'LOCATION_REQUIRED':
+      return 'ต้องใช้ตำแหน่งเพื่อยืนยันว่าอยู่ในร้าน';
+    case 'TOO_MANY_DEVICES':
+      return 'มีเครื่องเชื่อมต่อโต๊ะนี้มากเกินไป กรุณาแจ้งพนักงาน';
+    default:
+      return `ยืนยันตำแหน่งไม่สำเร็จ (${code ?? 'UNKNOWN'})`;
+  }
+};
+
+const geoErrorText = (err: GeolocationPositionError) => {
+  if (err.code === err.PERMISSION_DENIED) {
+    return 'กรุณากด "อนุญาต" ตำแหน่ง (Location) เพื่อยืนยันว่าอยู่ในร้าน หรือแจ้งพนักงาน';
+  }
+  if (err.code === err.TIMEOUT) return 'หาตำแหน่งไม่ทัน ลองใหม่อีกครั้ง หรือแจ้งพนักงาน';
+  return 'หาตำแหน่งไม่ได้ กรุณาเปิด Location Services แล้วลองใหม่ หรือแจ้งพนักงาน';
+};
+
+const getPosition = () =>
+  new Promise<GeolocationPosition>((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 30000,
+    });
+  });
 
 // [TAG: QTY_LIMIT] จำนวนต่อรายการ 1–99 (ต้องตรงกับ migration 003 ฝั่ง Server)
 const MAX_QTY = 99;
@@ -40,18 +89,69 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
   const [showCartModal, setShowCartModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState('');
+  const [passValid, setPassValid] = useState(false);
+  const [locating, setLocating] = useState(false);
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const passRef = useRef<string | null>(readStoredPass(tableCode));
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, ms = 2800) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2800);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), ms);
+  };
+
+  const setPass = (pass: string | null) => {
+    passRef.current = pass;
+    writeStoredPass(tableCode, pass);
+    setPassValid(!!pass);
+  };
+
+  // ขอตำแหน่ง -> ให้ Server เช็กว่าอยู่ในรัศมีร้าน -> ได้บัตรผ่านของรอบโต๊ะนี้
+  const ensurePass = async (force = false): Promise<string | null> => {
+    if (!force && passRef.current) return passRef.current;
+    if (!('geolocation' in navigator)) {
+      notify('เบราว์เซอร์นี้ไม่รองรับตำแหน่ง กรุณาแจ้งพนักงาน', 6000);
+      return null;
+    }
+    setLocating(true);
+    try {
+      const pos = await getPosition();
+      const res = await claimQrPass(tableCode, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy ?? null);
+      if (!res.ok || !res.pass) {
+        notify(passErrorText(res.error, res.distance_m), 6000);
+        return null;
+      }
+      setPass(res.pass);
+      return res.pass;
+    } catch (e) {
+      const geoErr = e as GeolocationPositionError;
+      notify(typeof geoErr?.code === 'number' && 'PERMISSION_DENIED' in geoErr ? geoErrorText(geoErr) : `เกิดข้อผิดพลาด: ${errorMessage(e)}`, 7000);
+      return null;
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  // รันคำสั่งที่ต้องใช้บัตรผ่าน ถ้าบัตรผ่านเก่า (โต๊ะรอบก่อน) ให้ยืนยันตำแหน่งใหม่แล้วลองอีกครั้ง
+  const runWithPass = async <T extends { ok: boolean; error?: string }>(fn: (pass: string) => Promise<T>): Promise<T | null> => {
+    let pass = await ensurePass();
+    if (!pass) return null;
+    let res = await fn(pass);
+    if (!res.ok && res.error === 'PASS_REQUIRED') {
+      setPass(null);
+      pass = await ensurePass(true);
+      if (!pass) return null;
+      res = await fn(pass);
+    }
+    return res;
   };
 
   const loadQrData = async () => {
     try {
       const [ctx, catRes, menuRes, tblRes] = await Promise.all([
-        getQrSessionOrders(tableCode),
+        getQrSessionOrders(tableCode, passRef.current),
         supabase.from('menu_categories').select('*').order('display_order'),
         supabase.from('menu_items').select('*, menu_modifiers(*)').eq('is_available', true),
         supabase.from('restaurant_tables').select('*'),
@@ -69,6 +169,12 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
         setTableNumber(ctx.table_number || '-');
         setSessionStatus(ctx.session_status || 'OPEN');
         setOrders((ctx.orders || []) as Order[]);
+        if (ctx.pass_valid) {
+          setPassValid(true);
+        } else if (passRef.current) {
+          // บัตรผ่านของรอบโต๊ะก่อน (เช่น เปิดจากประวัติลิงก์) ใช้ไม่ได้แล้ว
+          setPass(null);
+        }
       }
     } catch {
       // เครือข่ายล่ม: ไม่ค้างหน้า "กำลังโหลด" ตลอดไป ให้ล็อกการสั่งไว้ก่อนแล้วรอรอบถัดไป
@@ -80,7 +186,8 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
 
   const sendServiceRequest = async (type: 'เรียกพนักงาน' | 'ขอเช็กบิล') => {
     try {
-      const res = await sendQrServiceRequestRpc(tableCode, type);
+      const res = await runWithPass((pass) => sendQrServiceRequestRpc(tableCode, type, pass));
+      if (!res) return;
       if (!res.ok) {
         notify(`ส่งคำขอไม่สำเร็จ (${res.error})`);
         return;
@@ -151,11 +258,15 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
     setSubmitting(true);
     try {
       // คีย์ผูกกับเนื้อหาตะกร้า: กดซ้ำ/เน็ตกระตุกแล้วยิงซ้ำ จะไม่เกิดออเดอร์ซ้อน
-      const res = await submitQrOrderRpc(
-        tableCode,
-        cart.map((c) => ({ menu_id: c.menu.id, qty: c.qty, note: c.note, modifier_ids: c.modIds })),
-        `qr-${tableCode}-${cart.map((c) => c.key).join('|')}`
+      const res = await runWithPass((pass) =>
+        submitQrOrderRpc(
+          tableCode,
+          cart.map((c) => ({ menu_id: c.menu.id, qty: c.qty, note: c.note, modifier_ids: c.modIds })),
+          `qr-${tableCode}-${cart.map((c) => c.key).join('|')}`,
+          pass
+        )
       );
+      if (!res) return;
       if (!res.ok) {
         notify(`ไม่สามารถสั่งอาหารได้ (${res.error})`);
         return;
@@ -201,14 +312,15 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
               <div className="flex gap-1.5 shrink-0">
                 <button
                   type="button"
+                  disabled={locating}
                   onClick={() => sendServiceRequest('เรียกพนักงาน')}
-                  className="px-2.5 py-2 rounded-xl bg-obsidian-700 text-xs font-semibold"
+                  className="px-2.5 py-2 rounded-xl bg-obsidian-700 text-xs font-semibold disabled:opacity-40"
                 >
                   เรียกพนักงาน
                 </button>
                 <button
                   type="button"
-                  disabled={sessionStatus === 'BILLING'}
+                  disabled={sessionStatus === 'BILLING' || locating}
                   onClick={() => sendServiceRequest('ขอเช็กบิล')}
                   className="px-2.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
                 >
@@ -234,10 +346,33 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
               ประวัติออเดอร์ ({orders.length})
             </button>
           </div>
+
+          {!errorCode && !passValid && (
+            <div className="text-[11px] text-zinc-400 leading-snug">
+              📍 สั่งได้เฉพาะในร้าน — ตอนกดสั่งครั้งแรก ระบบจะขอตำแหน่งเพื่อยืนยัน (กด “อนุญาต” ครั้งเดียว)
+            </div>
+          )}
+          {locating && <div className="text-xs text-brand-500 font-semibold">กำลังยืนยันตำแหน่ง...</div>}
         </div>
 
         {subTab === 'history' ? (
-          <OrderHistoryList orders={orders} tables={tables} />
+          !errorCode && !passValid ? (
+            <div className="p-4 rounded-2xl bg-obsidian-800 border border-obsidian-700 text-sm text-zinc-300 space-y-3">
+              <div>ประวัติออเดอร์จะแสดงหลังยืนยันว่าอยู่ในร้าน</div>
+              <button
+                type="button"
+                disabled={locating}
+                onClick={async () => {
+                  if (await ensurePass(true)) await loadQrData();
+                }}
+                className="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
+              >
+                {locating ? 'กำลังยืนยันตำแหน่ง...' : 'ยืนยันตำแหน่ง'}
+              </button>
+            </div>
+          ) : (
+            <OrderHistoryList orders={orders} tables={tables} />
+          )
         ) : (
           <>
             {/* [TAG: STICKY_CATEGORY_NAV] แถบหมวดหมู่ติดหนึบด้านบน กดแล้วเลื่อนไปยังหมวดหมู่นั้นทันที */}
@@ -399,10 +534,14 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
               <button
                 type="button"
                 onClick={handleSubmitCart}
-                disabled={submitting || isLocked}
+                disabled={submitting || isLocked || locating}
                 className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
               >
-                {submitting ? 'กำลังส่ง...' : `ส่งออเดอร์ให้พนักงานยืนยัน (฿${cartTotal.toLocaleString()})`}
+                {locating
+                  ? 'กำลังยืนยันตำแหน่ง...'
+                  : submitting
+                  ? 'กำลังส่ง...'
+                  : `ส่งออเดอร์ให้พนักงานยืนยัน (฿${cartTotal.toLocaleString()})`}
               </button>
             </div>
           </div>

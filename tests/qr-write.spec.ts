@@ -6,6 +6,8 @@ import { test, expect } from '@playwright/test';
 const TABLE = process.env.E2E_TABLE || 'TBL-01';
 
 test.describe.configure({ mode: 'serial' });
+// inside the shop (migration 006 geofence)
+test.use({ geolocation: { latitude: 13.6962, longitude: 100.8277 }, permissions: ['geolocation'] });
 test.skip(process.env.E2E_WRITE !== '1', 'set E2E_WRITE=1 to run tests that write to the live database');
 
 test.beforeEach(async ({ page }) => {

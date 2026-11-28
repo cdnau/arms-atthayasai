@@ -99,9 +99,14 @@ test.describe('Customer QR page — open table', () => {
     expect(v, 'customers should not be able to order 9999 of one item').toBeLessThanOrEqual(99);
   });
 
-  test('order history tab renders', async ({ page }) => {
+  test('order history is hidden until the device proves it is in the shop', async ({ page }) => {
     await page.getByRole('button', { name: /ประวัติออเดอร์/ }).click();
-    await expect(page.getByText('ยอดรวมที่ยืนยันแล้ว')).toBeVisible();
+    await expect(page.getByText('ประวัติออเดอร์จะแสดงหลังยืนยันว่าอยู่ในร้าน')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ยืนยันตำแหน่ง' })).toBeVisible();
+  });
+
+  test('shows the in-shop-only hint', async ({ page }) => {
+    await expect(page.getByText(/สั่งได้เฉพาะในร้าน/)).toBeVisible();
   });
 
   test('category chip scrolls to its section', async ({ page }) => {

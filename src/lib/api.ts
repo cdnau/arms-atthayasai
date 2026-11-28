@@ -127,8 +127,9 @@ export async function refundBill(billId: string, amount: number, method: Payment
 }
 
 // [TAG: CUSTOMER_QR_RPC] ฝั่งลูกค้า QR เรียกผ่าน RPC โดยตรง (ไม่ต้อง Deploy Edge Function)
-export async function getQrSessionOrders(tableCode: string) {
-  const { data, error } = await supabase.rpc('get_qr_session_orders', { p_table_code: tableCode });
+// ทุกคำสั่งที่เขียนข้อมูลต้องแนบ "บัตรผ่าน" (pass) ที่ได้จาก claimQrPass ตอนยืนยันว่าอยู่ในร้าน (migration 006)
+export async function getQrSessionOrders(tableCode: string, pass: string | null) {
+  const { data, error } = await supabase.rpc('get_qr_session_orders', { p_table_code: tableCode, p_pass: pass });
   if (error) throw error;
   return data as {
     ok: boolean;
@@ -138,27 +139,42 @@ export async function getQrSessionOrders(tableCode: string) {
     session_id?: string;
     session_status?: string;
     orders?: Order[];
+    pass_valid?: boolean;
   };
+}
+
+export async function claimQrPass(tableCode: string, lat: number, lng: number, accuracyM: number | null) {
+  const { data, error } = await supabase.rpc('claim_qr_pass', {
+    p_table_code: tableCode,
+    p_lat: lat,
+    p_lng: lng,
+    p_accuracy_m: accuracyM,
+  });
+  if (error) throw error;
+  return data as { ok: boolean; error?: string; pass?: string; distance_m?: number };
 }
 
 export async function submitQrOrderRpc(
   tableCode: string,
   items: { menu_id: string; qty: number; note?: string; modifier_ids?: string[] }[],
-  idempotencyKey: string
+  idempotencyKey: string,
+  pass: string | null
 ) {
   const { data, error } = await supabase.rpc('submit_qr_order_rpc', {
     p_table_code: tableCode,
     p_items: items,
     p_idempotency_key: idempotencyKey,
+    p_pass: pass,
   });
   if (error) throw error;
   return data as { ok: boolean; error?: string; order_id?: string };
 }
 
-export async function sendQrServiceRequestRpc(tableCode: string, requestType: string) {
+export async function sendQrServiceRequestRpc(tableCode: string, requestType: string, pass: string | null) {
   const { data, error } = await supabase.rpc('send_qr_service_request_rpc', {
     p_table_code: tableCode,
     p_request_type: requestType,
+    p_pass: pass,
   });
   if (error) throw error;
   return data as { ok: boolean; error?: string };
