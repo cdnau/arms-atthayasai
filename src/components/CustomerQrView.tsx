@@ -1,0 +1,484 @@
+// [TAG: CUSTOMER_QR_PAGE] หน้าลูกค้าเมื่อสแกนป้าย QR ประจำโต๊ะ (/?qr=TBL-01)
+// แสดงเมนูแบ่งเป็นหมวดหมู่เรียงลงมา + แถบหมวดหมู่ติดหนึบด้านบน + รูปสินค้าใหญ่ + ปุ่มตะกร้าลอยมุมขวาล่างตลอดการเลื่อน
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Image as ImageIcon, ShoppingCart, X } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
+import { getOrderTotal, type MenuCategory, type MenuItem, type Order, type RestaurantTable } from '../types/arms';
+import { OrderHistoryList } from './OrderHistoryList';
+
+// [TAG: QTY_LIMIT] จำนวนต่อรายการ 1–99 (ต้องตรงกับ migration 003 ฝั่ง Server)
+const MAX_QTY = 99;
+const clampQty = (raw: string | number) => {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(MAX_QTY, n);
+};
+
+interface CustomerQrViewProps {
+  tableCode: string;
+}
+
+export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => {
+  const [loading, setLoading] = useState(true);
+  const [tableNumber, setTableNumber] = useState('-');
+  const [sessionStatus, setSessionStatus] = useState<string>('CLOSED');
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [menus, setMenus] = useState<MenuItem[]>([]);
+  const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [subTab, setSubTab] = useState<'menu' | 'history'>('menu');
+  const [activeCatId, setActiveCatId] = useState<string>('ALL');
+  const [pickMenu, setPickMenu] = useState<MenuItem | null>(null);
+  const [pickQty, setPickQty] = useState(1);
+  const [pickNote, setPickNote] = useState('');
+  const [pickModIds, setPickModIds] = useState<string[]>([]);
+  const [cart, setCart] = useState<
+    { key: string; menu: MenuItem; qty: number; note: string; modIds: string[]; modNames: string[]; modExtra: number }[]
+  >([]);
+  const [showCartModal, setShowCartModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState('');
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2800);
+  };
+
+  const loadQrData = async () => {
+    try {
+      const [ctx, catRes, menuRes, tblRes] = await Promise.all([
+        getQrSessionOrders(tableCode),
+        supabase.from('menu_categories').select('*').order('display_order'),
+        supabase.from('menu_items').select('*, menu_modifiers(*)').eq('is_available', true),
+        supabase.from('restaurant_tables').select('*'),
+      ]);
+      if (catRes.data) setCategories(catRes.data);
+      if (menuRes.data) setMenus(menuRes.data as MenuItem[]);
+      if (tblRes.data) setTables(tblRes.data);
+      if (!ctx.ok) {
+        setErrorCode(ctx.error || 'TABLE_CLOSED');
+        // ไม่แสดงรหัสดิบจาก URL เป็นเลขโต๊ะ ถ้าหาโต๊ะไม่เจอ
+        setTableNumber(ctx.table_number || '-');
+        setSessionStatus('CLOSED');
+      } else {
+        setErrorCode(null);
+        setTableNumber(ctx.table_number || '-');
+        setSessionStatus(ctx.session_status || 'OPEN');
+        setOrders((ctx.orders || []) as Order[]);
+      }
+    } catch {
+      // เครือข่ายล่ม: ไม่ค้างหน้า "กำลังโหลด" ตลอดไป ให้ล็อกการสั่งไว้ก่อนแล้วรอรอบถัดไป
+      setErrorCode((prev) => prev ?? 'NETWORK_ERROR');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendServiceRequest = async (type: 'เรียกพนักงาน' | 'ขอเช็กบิล') => {
+    try {
+      const res = await sendQrServiceRequestRpc(tableCode, type);
+      if (!res.ok) {
+        notify(`ส่งคำขอไม่สำเร็จ (${res.error})`);
+        return;
+      }
+      notify(type === 'ขอเช็กบิล' ? 'ส่งคำขอเช็กบิลให้พนักงานแล้ว' : 'แจ้งพนักงานเรียบร้อยแล้ว');
+      await loadQrData();
+    } catch (e) {
+      notify(`เกิดข้อผิดพลาด: ${String(e)}`);
+    }
+  };
+
+  useEffect(() => {
+    loadQrData();
+    const timer = setInterval(loadQrData, 8000);
+    return () => clearInterval(timer);
+  }, [tableCode]);
+
+  // [TAG: NAVIGATE_CATEGORY] กดปุ่มหมวดหมู่ด้านบนแล้วเลื่อนหน้าจอ (Smooth Scroll) ไปที่หมวดหมู่นั้นทันที
+  const navigateToCategory = (catId: string) => {
+    setActiveCatId(catId);
+    if (catId === 'ALL') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const target = sectionRefs.current[catId];
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const isLocked = !!errorCode || sessionStatus !== 'OPEN';
+  const confirmedSubtotal = orders.filter((o) => o.status === 'CONFIRMED').reduce((s, o) => s + getOrderTotal(o), 0);
+  const cartTotal = cart.reduce((s, c) => s + c.qty * (Number(c.menu.price) + c.modExtra), 0);
+  const cartCount = cart.reduce((s, c) => s + c.qty, 0);
+
+  // [TAG: CATEGORY_SECTIONS] จัดกลุ่มเมนูตามหมวดหมู่เพื่อแสดงเรียงลงมาให้เลื่อนดูได้ทุกหมวด
+  const categorySections = categories
+    .map((cat) => ({
+      category: cat,
+      items: menus.filter((m) => m.category_id === cat.id),
+    }))
+    .filter((sec) => sec.items.length > 0);
+
+  const handleAddToCart = () => {
+    if (!pickMenu) return;
+    const mods = (pickMenu.menu_modifiers || []).filter((m) => pickModIds.includes(m.id));
+    setCart((prev) => [
+      ...prev,
+      {
+        key: `${Date.now()}-${Math.random()}`,
+        menu: pickMenu,
+        qty: pickQty,
+        note: pickNote.trim(),
+        modIds: pickModIds,
+        modNames: mods.map((m) => m.name),
+        modExtra: mods.reduce((s, m) => s + Number(m.extra_price), 0),
+      },
+    ]);
+    setPickMenu(null);
+    setPickQty(1);
+    setPickNote('');
+    setPickModIds([]);
+    notify('เพิ่มลงตะกร้าแล้ว');
+  };
+
+  const handleSubmitCart = async () => {
+    if (cart.length === 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      // คีย์ผูกกับเนื้อหาตะกร้า: กดซ้ำ/เน็ตกระตุกแล้วยิงซ้ำ จะไม่เกิดออเดอร์ซ้อน
+      const res = await submitQrOrderRpc(
+        tableCode,
+        cart.map((c) => ({ menu_id: c.menu.id, qty: c.qty, note: c.note, modifier_ids: c.modIds })),
+        `qr-${tableCode}-${cart.map((c) => c.key).join('|')}`
+      );
+      if (!res.ok) {
+        notify(`ไม่สามารถสั่งอาหารได้ (${res.error})`);
+        return;
+      }
+      setCart([]);
+      setShowCartModal(false);
+      notify('ส่งออเดอร์ให้พนักงานยืนยันเรียบร้อยแล้ว!');
+      await loadQrData();
+    } catch (e) {
+      notify(`เกิดข้อผิดพลาด: ${String(e)}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-sm text-zinc-400">กำลังโหลดข้อมูลโต๊ะ...</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-obsidian-950 text-zinc-100 pb-24">
+      <div className="max-w-md mx-auto px-3 py-4 space-y-4">
+        {/* Table Header Card */}
+        <div className="p-4 rounded-2xl bg-obsidian-800 border border-obsidian-700 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-lg font-bold">
+                {errorCode === 'TABLE_NOT_FOUND' ? 'ร้านอัธยาศัย • QR ไม่ถูกต้อง' : `ร้านอัธยาศัย • โต๊ะ ${tableNumber}`}
+              </div>
+              <div className="text-xs text-zinc-400">
+                {errorCode === 'TABLE_NOT_FOUND'
+                  ? 'ไม่พบโต๊ะจาก QR นี้ กรุณาสแกนป้ายบนโต๊ะอีกครั้ง หรือแจ้งพนักงาน'
+                  : errorCode === 'NETWORK_ERROR'
+                  ? 'เชื่อมต่อไม่ได้ กำลังลองใหม่...'
+                  : errorCode
+                  ? 'โต๊ะนี้ยังไม่ได้เปิดให้บริการ กรุณาแจ้งพนักงาน'
+                  : sessionStatus === 'BILLING'
+                  ? 'กำลังเช็กบิล — ล็อกการสั่งเพิ่ม'
+                  : `ยอดที่ยืนยันแล้ว: ฿${confirmedSubtotal.toLocaleString()}`}
+              </div>
+            </div>
+            {!errorCode && (
+              <div className="flex gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => sendServiceRequest('เรียกพนักงาน')}
+                  className="px-2.5 py-2 rounded-xl bg-obsidian-700 text-xs font-semibold"
+                >
+                  เรียกพนักงาน
+                </button>
+                <button
+                  type="button"
+                  disabled={sessionStatus === 'BILLING'}
+                  onClick={() => sendServiceRequest('ขอเช็กบิล')}
+                  className="px-2.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
+                >
+                  ขอเช็กบิล
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSubTab('menu')}
+              className={`py-2 rounded-xl text-xs font-bold ${subTab === 'menu' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
+            >
+              สั่งอาหาร
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('history')}
+              className={`py-2 rounded-xl text-xs font-bold ${subTab === 'history' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
+            >
+              ประวัติออเดอร์ ({orders.length})
+            </button>
+          </div>
+        </div>
+
+        {subTab === 'history' ? (
+          <OrderHistoryList orders={orders} tables={tables} />
+        ) : (
+          <>
+            {/* [TAG: STICKY_CATEGORY_NAV] แถบหมวดหมู่ติดหนึบด้านบน กดแล้วเลื่อนไปยังหมวดหมู่นั้นทันที */}
+            <div className="sticky top-0 z-20 -mx-3 px-3 py-2 bg-obsidian-950/95 backdrop-blur border-b border-obsidian-800/80 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => sliderRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
+                className="w-8 h-8 rounded-full bg-obsidian-800 border border-obsidian-700 flex items-center justify-center shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div ref={sliderRef} className="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                <button
+                  type="button"
+                  onClick={() => navigateToCategory('ALL')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                    activeCatId === 'ALL' ? 'bg-brand-600 text-white' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
+                  }`}
+                >
+                  ทั้งหมด
+                </button>
+                {categorySections.map(({ category }) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => navigateToCategory(category.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                      activeCatId === category.id ? 'bg-brand-600 text-white' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
+                    }`}
+                  >
+                    {category.name}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => sliderRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+                className="w-8 h-8 rounded-full bg-obsidian-800 border border-obsidian-700 flex items-center justify-center shrink-0"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* [TAG: GROUPED_MENU_LIST] แสดงทุกหมวดหมู่เรียงลงมา + การ์ดรูปใหญ่ด้านบน (2 คอลัมน์) */}
+            <div className="space-y-6">
+              {categorySections.map(({ category, items }) => (
+                <section
+                  key={category.id}
+                  ref={(el) => {
+                    sectionRefs.current[category.id] = el;
+                  }}
+                  className="scroll-mt-16 space-y-3"
+                >
+                  <div className="flex items-center justify-between border-b border-obsidian-800 pb-1.5">
+                    <h2 className="text-sm font-bold text-brand-500">{category.name}</h2>
+                    <span className="text-[11px] text-zinc-500">{items.length} เมนู</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {items.map((m) => (
+                      <div key={m.id} className="rounded-2xl bg-obsidian-800 border border-obsidian-700 overflow-hidden flex flex-col justify-between">
+                        {/* [TAG: LARGE_MENU_IMAGE] ภาพสินค้าใหญ่เต็มความกว้างการ์ด (อัตราส่วน 4:3) เด่นกว่าชื่อเมนู */}
+                        <div className="w-full aspect-[4/3] bg-obsidian-900 border-b border-dashed border-obsidian-700 flex items-center justify-center overflow-hidden">
+                          {m.image_url ? (
+                            <img src={m.image_url} alt={m.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="flex flex-col items-center gap-1 text-zinc-600">
+                              <ImageIcon className="w-8 h-8" />
+                              <span className="text-[10px]">รูปอาหาร</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+                          <div>
+                            <div className="font-bold text-xs sm:text-sm leading-snug line-clamp-2">{m.name}</div>
+                            <div className="text-xs text-brand-500 font-bold tabular-nums mt-1">฿{Number(m.price).toLocaleString()}</div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => setPickMenu(m)}
+                            className="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold disabled:opacity-40"
+                          >
+                            + เลือก
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* [TAG: FLOATING_CART_BTN] ปุ่มตะกร้าลอยมุมขวาล่างตลอดการเลื่อนหน้าจอ */}
+      {subTab === 'menu' && cart.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowCartModal(true)}
+          className="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-xl shadow-brand-600/30 transition-transform active:scale-95"
+        >
+          <div className="relative">
+            <ShoppingCart className="w-5 h-5" />
+            <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+              {cartCount}
+            </span>
+          </div>
+          <span className="text-sm font-bold tabular-nums">฿{cartTotal.toLocaleString()}</span>
+        </button>
+      )}
+
+      {/* [TAG: CART_MODAL] หน้าต่างดูรายการในตะกร้าและกดส่งออเดอร์ได้ทันที */}
+      {showCartModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base">ตะกร้าของคุณ ({cartCount} รายการ)</h3>
+              <button type="button" onClick={() => setShowCartModal(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-2.5 flex-1">
+              {cart.map((c) => (
+                <div key={c.key} className="p-3 rounded-xl bg-obsidian-800 flex items-start justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm">
+                      {c.menu.name} × {c.qty}
+                    </div>
+                    {c.modNames.length > 0 && <div className="text-brand-500 mt-0.5">+{c.modNames.join(', ')}</div>}
+                    {c.note && <div className="text-zinc-400 mt-0.5">หมายเหตุ: {c.note}</div>}
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-bold tabular-nums">฿{(c.qty * (Number(c.menu.price) + c.modExtra)).toLocaleString()}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = cart.filter((x) => x.key !== c.key);
+                        setCart(next);
+                        if (next.length === 0) setShowCartModal(false);
+                      }}
+                      className="text-rose-400 font-semibold"
+                    >
+                      ลบ
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-obsidian-700 space-y-3">
+              <div className="flex justify-between font-bold text-base">
+                <span>ยอดรวม</span>
+                <span className="text-brand-500 tabular-nums">฿{cartTotal.toLocaleString()}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSubmitCart}
+                disabled={submitting || isLocked}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
+              >
+                {submitting ? 'กำลังส่ง...' : `ส่งออเดอร์ให้พนักงานยืนยัน (฿${cartTotal.toLocaleString()})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pick Item + Modifiers Modal */}
+      {pickMenu && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold">{pickMenu.name}</h3>
+              <button type="button" onClick={() => setPickMenu(null)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="w-full h-44 rounded-xl overflow-hidden bg-obsidian-800 border border-dashed border-obsidian-600 flex items-center justify-center">
+              {pickMenu.image_url ? (
+                <img src={pickMenu.image_url} alt={pickMenu.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex flex-col items-center gap-1 text-zinc-500 text-xs">
+                  <ImageIcon className="w-8 h-8" />
+                  <span>พื้นที่รูปสินค้า</span>
+                </div>
+              )}
+            </div>
+            {(pickMenu.menu_modifiers || []).length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-zinc-400">ตัวเลือกเสริม</div>
+                {(pickMenu.menu_modifiers || []).map((mod) => (
+                  <label key={mod.id} className="flex items-center justify-between p-2.5 rounded-xl bg-obsidian-800 text-xs cursor-pointer">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={pickModIds.includes(mod.id)}
+                        onChange={(e) =>
+                          setPickModIds((prev) => (e.target.checked ? [...prev, mod.id] : prev.filter((id) => id !== mod.id)))
+                        }
+                      />
+                      <span>{mod.name}</span>
+                    </span>
+                    <span className="text-brand-500 font-bold">+฿{mod.extra_price}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="number"
+                min={1}
+                max={MAX_QTY}
+                value={pickQty}
+                onChange={(e) => setPickQty(clampQty(e.target.value))}
+                className="px-3 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="หมายเหตุถึงครัว"
+                maxLength={200}
+                value={pickNote}
+                onChange={(e) => setPickNote(e.target.value)}
+                className="col-span-2 px-3 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm"
+              />
+            </div>
+            <button type="button" onClick={handleAddToCart} className="w-full py-3 rounded-xl bg-brand-600 text-white font-bold text-sm">
+              เพิ่มลงตะกร้า
+            </button>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto p-3 rounded-xl bg-emerald-600 text-white text-xs font-bold text-center shadow-lg z-40">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};
