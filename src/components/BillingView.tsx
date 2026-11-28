@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { processPaymentAndClose, refundBill, upsertBillForSession } from '../lib/api';
+import { errorMessage, processPaymentAndClose, refundBill, upsertBillForSession } from '../lib/api';
 import {
   getOrderItemUnitTotal,
   getOrderTotal,
@@ -135,7 +135,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       onNotify(`รับชำระ ฿${total.toLocaleString()} และปิดโต๊ะเรียบร้อย`);
       await onRefresh();
     } catch (e) {
-      onNotify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      onNotify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }

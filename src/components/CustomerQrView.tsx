@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image as ImageIcon, ShoppingCart, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
+import { errorMessage, getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
 import { getOrderTotal, type MenuCategory, type MenuItem, type Order, type RestaurantTable } from '../types/arms';
 import { OrderHistoryList } from './OrderHistoryList';
 
@@ -88,7 +88,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       notify(type === 'ขอเช็กบิล' ? 'ส่งคำขอเช็กบิลให้พนักงานแล้ว' : 'แจ้งพนักงานเรียบร้อยแล้ว');
       await loadQrData();
     } catch (e) {
-      notify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      notify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     }
   };
 
@@ -165,7 +165,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       notify('ส่งออเดอร์ให้พนักงานยืนยันเรียบร้อยแล้ว!');
       await loadQrData();
     } catch (e) {
-      notify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      notify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     } finally {
       setSubmitting(false);
     }

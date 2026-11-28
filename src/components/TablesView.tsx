@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { QrCode, PlusCircle, ClipboardList, Receipt, X } from 'lucide-react';
 import {
   createStaffOrder,
+  errorMessage,
   mergeTableSessions,
   openTableSession,
   transferTableSession,
@@ -70,7 +71,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
       await fn();
       await onRefresh();
     } catch (e) {
-      onNotify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      onNotify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }

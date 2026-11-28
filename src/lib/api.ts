@@ -2,6 +2,23 @@
 import { supabase } from './supabase';
 import type { DiscountType, Order, PaymentLeg, PaymentMethod } from '../types/arms';
 
+// [TAG: ERROR_MESSAGE] Error จาก Supabase เป็น object ({message, details, hint, code})
+// ถ้าใช้ String(e) จะได้ "[object Object]" จึงดึงข้อความจริงออกมาแสดง
+export function errorMessage(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === 'object') {
+    const o = e as { message?: unknown; details?: unknown; hint?: unknown };
+    const parts = [o.message, o.details, o.hint].filter((p) => typeof p === 'string' && p.trim());
+    if (parts.length) return parts.join(' — ');
+    try {
+      return JSON.stringify(e);
+    } catch {
+      /* fall through */
+    }
+  }
+  return String(e);
+}
+
 export async function openTableSession(tableId: string) {
   const { data, error } = await supabase.rpc('open_table_session', { p_table_id: tableId });
   if (error) throw error;

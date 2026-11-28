@@ -1,7 +1,7 @@
 // [TAG: KITCHEN_VIEW] หน้าคิวครัวรวม (อาหารและเครื่องดื่ม) รองรับเสิร์ฟบางส่วนและยกเลิกรายการพร้อมเหตุผล
 import React, { useState } from 'react';
 import { ChefHat, X } from 'lucide-react';
-import { cancelOrderItem, markItemServed } from '../lib/api';
+import { cancelOrderItem, errorMessage, markItemServed } from '../lib/api';
 import type { Order, OrderItem, RestaurantTable, TableSession } from '../types/arms';
 
 interface KitchenViewProps {
@@ -43,7 +43,7 @@ export const KitchenView: React.FC<KitchenViewProps> = ({
       onNotify(`เสิร์ฟแล้ว × ${qty}`);
       await onRefresh();
     } catch (e) {
-      onNotify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      onNotify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     }
   };
 
@@ -60,7 +60,7 @@ export const KitchenView: React.FC<KitchenViewProps> = ({
       setCancelReason('');
       await onRefresh();
     } catch (e) {
-      onNotify(`เกิดข้อผิดพลาด: ${String(e)}`);
+      onNotify(`เกิดข้อผิดพลาด: ${errorMessage(e)}`);
     }
   };
 

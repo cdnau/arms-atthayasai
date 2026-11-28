@@ -1,7 +1,7 @@
 // [TAG: MAIN_APP] ตัวควบคุมหลักของระบบ ARMS ครบทุกหน้าจอ (รองรับ ?qr=TBL-XX และหน้าผู้ดูแลทั้ง 5 แท็บ)
 import React, { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
-import { confirmOrder, rejectOrder } from './lib/api';
+import { confirmOrder, errorMessage, rejectOrder } from './lib/api';
 import { Navbar, type StaffTab } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { ApprovalsView } from './components/ApprovalsView';
@@ -162,23 +162,35 @@ function StaffApp() {
             tables={tables}
             serviceRequests={serviceRequests}
             onConfirmOrder={async (id) => {
-              const res = await confirmOrder(id, false);
-              if (!res.ok && res.error === 'INSUFFICIENT_STOCK') {
-                await confirmOrder(id, true);
-                notify('ยืนยันออเดอร์แบบ Override สต๊อกเข้าคิวครัวแล้ว');
-              } else {
-                notify('ยืนยันออเดอร์ส่งเข้าคิวครัวแล้ว');
+              try {
+                let res = await confirmOrder(id, false);
+                let overridden = false;
+                if (!res.ok && res.error === 'INSUFFICIENT_STOCK') {
+                  res = await confirmOrder(id, true);
+                  overridden = true;
+                }
+                if (!res.ok) {
+                  notify(`ยืนยันออเดอร์ไม่สำเร็จ (${res.error})`);
+                } else {
+                  notify(overridden ? 'ยืนยันออเดอร์แบบ Override สต๊อกเข้าคิวครัวแล้ว' : 'ยืนยันออเดอร์ส่งเข้าคิวครัวแล้ว');
+                }
+              } catch (e) {
+                notify(`ยืนยันออเดอร์ไม่สำเร็จ: ${errorMessage(e)}`);
               }
               await loadData();
             }}
             onRejectOrder={async (id) => {
-              await rejectOrder(id, 'ปฏิเสธโดยผู้ดูแล');
-              notify('ปฏิเสธออเดอร์เรียบร้อย');
+              try {
+                await rejectOrder(id, 'ปฏิเสธโดยผู้ดูแล');
+                notify('ปฏิเสธออเดอร์เรียบร้อย');
+              } catch (e) {
+                notify(`ปฏิเสธออเดอร์ไม่สำเร็จ: ${errorMessage(e)}`);
+              }
               await loadData();
             }}
             onResolveRequest={async (id) => {
-              await supabase.from('service_requests').update({ status: 'RESOLVED' }).eq('id', id);
-              notify('รับเรื่องลูกค้าแล้ว');
+              const { error } = await supabase.from('service_requests').update({ status: 'RESOLVED' }).eq('id', id);
+              notify(error ? `รับเรื่องไม่สำเร็จ: ${error.message}` : 'รับเรื่องลูกค้าแล้ว');
               await loadData();
             }}
           />
