@@ -148,3 +148,24 @@ test('table cancellation requires a reason and sends the waste choice only after
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(payload).toEqual({p_session_id:'session-1',p_reason:'ลูกค้าเปลี่ยนใจ',p_is_waste:true});
 });
+
+test('customer can erase quantity and type a replacement single digit', async ({page}) => {
+  await isolate(page);
+  await page.goto('/?qr=TBL-01');
+  await page.getByRole('button',{name:'+ เลือก',exact:true}).click();
+  const quantity = page.getByLabel('จำนวนสินค้า');
+  await expect(quantity).toHaveAttribute('inputmode','numeric');
+  await quantity.fill('12');
+  await quantity.fill('');
+  await expect(quantity).toHaveValue('');
+  await quantity.pressSequentially('3');
+  await expect(quantity).toHaveValue('3');
+  await page.getByRole('button',{name:'เพิ่มลงตะกร้า',exact:true}).click();
+  await expect(page.locator('.customer-cart')).toContainText('฿360');
+  await page.getByRole('button',{name:'+ เลือก',exact:true}).click();
+  await quantity.fill('');
+  await quantity.blur();
+  await expect(quantity).toHaveValue('1');
+  await quantity.fill('999');
+  await expect(quantity).toHaveValue('99');
+});

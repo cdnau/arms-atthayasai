@@ -83,7 +83,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
   const [subTab, setSubTab] = useState<'menu' | 'history'>('menu');
   const [activeCatId, setActiveCatId] = useState<string>('ALL');
   const [pickMenu, setPickMenu] = useState<MenuItem | null>(null);
-  const [pickQty, setPickQty] = useState(1);
+  const [pickQty, setPickQty] = useState<number | ''>(1);
   const [pickNote, setPickNote] = useState('');
   const [pickModIds, setPickModIds] = useState<string[]>([]);
   const [cart, setCart] = useState<
@@ -243,7 +243,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       {
         key: `${Date.now()}-${Math.random()}`,
         menu: pickMenu,
-        qty: pickQty,
+        qty: clampQty(pickQty),
         note: pickNote.trim(),
         modIds: pickModIds,
         modNames: mods.map((m) => m.name),
@@ -596,10 +596,13 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
+                inputMode="numeric"
+                aria-label="จำนวนสินค้า"
                 min={1}
                 max={MAX_QTY}
                 value={pickQty}
-                onChange={(e) => setPickQty(clampQty(e.target.value))}
+                onChange={(e) => setPickQty(e.target.value === '' ? '' : clampQty(e.target.value))}
+                onBlur={() => setPickQty(clampQty(pickQty))}
                 className="px-3 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm"
               />
               <input
