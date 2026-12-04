@@ -1,6 +1,7 @@
+import { BillDetails } from './BillDetails';
 import { usePhoneLayout } from '../usePhoneLayout';
 // [TAG: DASHBOARD_VIEW] หน้าภาพรวมยอดขาย แยกรายวัน/รายสัปดาห์/รายปี พร้อมปฏิทินเลือกวัน (ไม่เก็บรูปสลิป)
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Receipt } from 'lucide-react';
 import type { Bill } from '../types/arms';
 
@@ -15,6 +16,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   activeSessionCount,
   unbilledTotal,
 }) => {
+  const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const closeBill = useCallback(() => setSelectedBill(null), []);
   const phone = usePhoneLayout();
   const [period, setPeriod] = useState<'day' | 'week' | 'year'>('day');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
@@ -49,6 +52,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   if (phone) return (
     <div className="space-y-5">
+      {selectedBill && <BillDetails bill={selectedBill} onClose={closeBill} />}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold">ภาพรวมยอดขาย (Dashboard)</h1>
@@ -111,7 +115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </h2>
         <div className="space-y-2">
           {filteredBills.map((b) => (
-            <div key={b.id} className="p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
+            <button type="button" onClick={() => setSelectedBill(b)} key={b.id} className="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
               <div>
                 <div className="font-bold">{b.bill_number}</div>
                 <div className="text-slate-500 dark:text-zinc-400">
@@ -119,7 +123,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
               <div className="font-bold text-emerald-500 tabular-nums text-sm">฿{Number(b.total).toLocaleString()}</div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -127,6 +131,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   return (
     <div className="space-y-5">
+      {selectedBill && <BillDetails bill={selectedBill} onClose={closeBill} />}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold">ภาพรวมยอดขาย</h1>
@@ -190,7 +195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="space-y-2">
           {filteredBills.length === 0 && <div className="empty-state">ยังไม่มีบิลที่ชำระแล้วในช่วงเวลานี้</div>}
           {filteredBills.map((b) => (
-            <div key={b.id} className="p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
+            <button type="button" onClick={() => setSelectedBill(b)} key={b.id} className="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
               <div>
                 <div className="font-semibold">{b.bill_number}</div>
                 <div className="text-slate-500 dark:text-zinc-400">
@@ -198,7 +203,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
               <div className="font-semibold text-brand-500 tabular-nums text-sm">฿{Number(b.total).toLocaleString()}</div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
