@@ -120,14 +120,17 @@
   @media (max-width: 359px) { .staff-nav-item { min-width: 52px; font-size: 12px; } .menu-photo { width: 38%; } }
 }
 
-.customer-header .customer-logo { width: 48px; height: 48px; }
-@media (max-width: 767px) {
-  .customer-container { padding: 12px; }
-  .customer-header { padding-bottom: 4px; }
-  .customer-categories { margin-bottom: 8px; padding: 6px 0; }
-  .customer-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .menu-card { flex-direction: column; }
-  .menu-photo { width: 100%; min-height: 0; aspect-ratio: 4 / 3; }
-  .menu-card-content { padding: 10px; gap: 8px; }
-  .menu-card-content .text-lg { font-size: 1rem; margin-top: 2px; }
+
+/* Customer menu uses the original Tailwind sizes and brand orange. */
+@layer base {
+  .customer-original button:has(> svg:only-child),
+  .customer-original input { min-width: 0; min-height: 0; }
+}
+@layer utilities {
+  .customer-original .text-xs { font-size: .75rem; line-height: 1rem; }
+  .customer-original .text-sm { font-size: .875rem; line-height: 1.25rem; }
+  .customer-original .rounded-xl { border-radius: .75rem; }
+  .customer-original .rounded-2xl { border-radius: 1rem; }
+  .customer-original .bg-brand-600 { background-color: #ea580c; }
+  .customer-original .hover\:bg-brand-700:hover { background-color: #c2410c; }
 }

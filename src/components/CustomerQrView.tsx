@@ -1,7 +1,6 @@
 // [TAG: CUSTOMER_QR_PAGE] หน้าลูกค้าเมื่อสแกนป้าย QR ประจำโต๊ะ (/?qr=TBL-01)
 // แสดงเมนูแบ่งเป็นหมวดหมู่เรียงลงมา + แถบหมวดหมู่ติดหนึบด้านบน + รูปสินค้าใหญ่ + ปุ่มตะกร้าลอยมุมขวาล่างตลอดการเลื่อน
 import React, { useEffect, useRef, useState } from 'react';
-import { BrandLogo } from './BrandLogo';
 import { ChevronLeft, ChevronRight, Image as ImageIcon, ShoppingCart, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { claimQrPass, errorMessage, getQrSessionOrders, sendQrServiceRequestRpc, submitQrOrderRpc } from '../lib/api';
@@ -213,12 +212,12 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
   const navigateToCategory = (catId: string) => {
     setActiveCatId(catId);
     if (catId === 'ALL') {
-      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     const target = sectionRefs.current[catId];
     if (target) {
-      target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -288,18 +287,17 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
   };
 
   if (loading) {
-    return <div className="customer-page"><div className="customer-container"><BrandLogo /><div role="status" className="loading-grid"><div className="loading-tile" /><div className="loading-tile" /><span className="sr-only">กำลังโหลดข้อมูลโต๊ะ...</span></div></div></div>;
+    return <div className="min-h-screen flex items-center justify-center text-sm text-zinc-400">กำลังโหลดข้อมูลโต๊ะ...</div>;
   }
 
   return (
-    <div className="customer-page">
-      <div className="customer-container">
+    <div className="customer-original min-h-screen bg-obsidian-950 text-zinc-100 pb-24">
+      <div className="max-w-md mx-auto px-3 py-4 space-y-4">
         {/* Table Header Card */}
-        <div className="customer-header space-y-4">
-
-          <div className="flex flex-wrap items-center gap-2"><BrandLogo className="customer-logo" />
+        <div className="p-4 rounded-2xl bg-obsidian-800 border border-obsidian-700 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-lg font-semibold">
+              <div className="text-lg font-bold">
                 {errorCode === 'TABLE_NOT_FOUND' ? 'ร้านอัธยาศัย • QR ไม่ถูกต้อง' : `ร้านอัธยาศัย • โต๊ะ ${tableNumber}`}
               </div>
               <div className="text-xs text-zinc-400">
@@ -328,7 +326,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                   type="button"
                   disabled={sessionStatus === 'BILLING' || locating}
                   onClick={() => sendServiceRequest('ขอเช็กบิล')}
-                  className="px-2.5 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700 text-white text-xs font-semibold disabled:opacity-40"
+                  className="px-2.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
                 >
                   ขอเช็กบิล
                 </button>
@@ -340,22 +338,22 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             <button
               type="button"
               onClick={() => setSubTab('menu')}
-              className={`py-2 rounded-xl text-xs font-semibold ${subTab === 'menu' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
+              className={`py-2 rounded-xl text-xs font-bold ${subTab === 'menu' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
             >
               สั่งอาหาร
             </button>
             <button
               type="button"
               onClick={() => setSubTab('history')}
-              className={`py-2 rounded-xl text-xs font-semibold ${subTab === 'history' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
+              className={`py-2 rounded-xl text-xs font-bold ${subTab === 'history' ? 'bg-brand-600 text-white' : 'bg-obsidian-900 text-zinc-300'}`}
             >
               ประวัติออเดอร์ ({orders.length})
             </button>
           </div>
 
           {!errorCode && !passValid && (
-            <div className="text-xs text-zinc-400 leading-snug">
-              สั่งได้เฉพาะในร้าน ระบบจะขอตำแหน่งเมื่อสั่งครั้งแรก กรุณากด “อนุญาต”
+            <div className="text-[11px] text-zinc-400 leading-snug">
+              📍 สั่งได้เฉพาะในร้าน — ตอนกดสั่งครั้งแรก ระบบจะขอตำแหน่งเพื่อยืนยัน (กด “อนุญาต” ครั้งเดียว)
             </div>
           )}
           {locating && <div className="text-xs text-brand-500 font-semibold">กำลังยืนยันตำแหน่ง...</div>}
@@ -371,7 +369,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 onClick={async () => {
                   if (await ensurePass(true)) await loadQrData();
                 }}
-                className="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-40"
+                className="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40"
               >
                 {locating ? 'กำลังยืนยันตำแหน่ง...' : 'ยืนยันตำแหน่ง'}
               </button>
@@ -382,11 +380,10 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
         ) : (
           <>
             {/* [TAG: STICKY_CATEGORY_NAV] แถบหมวดหมู่ติดหนึบด้านบน กดแล้วเลื่อนไปยังหมวดหมู่นั้นทันที */}
-            <div className="customer-categories">
+            <div className="sticky top-0 z-20 -mx-3 px-3 py-2 bg-obsidian-950/95 backdrop-blur border-b border-obsidian-800/80 flex items-center gap-1">
               <button
                 type="button"
-                aria-label="เลื่อนหมวดหมู่ไปทางซ้าย"
-                onClick={() => sliderRef.current?.scrollBy({ left: -160, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+                onClick={() => sliderRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
                 className="w-8 h-8 rounded-full bg-obsidian-800 border border-obsidian-700 flex items-center justify-center shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -397,7 +394,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                     key={category.id}
                     type="button"
                     onClick={() => navigateToCategory(category.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
                       activeCatId === category.id ? 'bg-brand-600 text-white' : category.name === beerPromo ? 'border border-brand-500 bg-brand-500/10 text-orange-300' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
                     }`}
                   >
@@ -407,7 +404,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 <button
                   type="button"
                   onClick={() => navigateToCategory('ALL')}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
                     activeCatId === 'ALL' ? 'bg-brand-600 text-white' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
                   }`}
                 >
@@ -416,8 +413,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
               </div>
               <button
                 type="button"
-                aria-label="เลื่อนหมวดหมู่ไปทางขวา"
-                onClick={() => sliderRef.current?.scrollBy({ left: 160, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+                onClick={() => sliderRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
                 className="w-8 h-8 rounded-full bg-obsidian-800 border border-obsidian-700 flex items-center justify-center shrink-0"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -425,8 +421,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             </div>
 
             {/* [TAG: GROUPED_MENU_LIST] แสดงทุกหมวดหมู่เรียงลงมา + การ์ดรูปใหญ่ด้านบน (2 คอลัมน์) */}
-            <div className="space-y-8">
-              {categorySections.length === 0 && <div className="empty-state">{errorCode ? 'ยังโหลดเมนูไม่ได้ กรุณาลองอีกครั้งหรือแจ้งพนักงาน' : 'ยังไม่มีเมนูพร้อมให้บริการในขณะนี้'}</div>}
+            <div className="space-y-6">
               {categorySections.map(({ category, items }) => (
                 <section
                   key={category.id}
@@ -435,36 +430,36 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                   }}
                   className="scroll-mt-16 space-y-3"
                 >
-                  <div className="flex items-center justify-between py-2">
-                    <h2 className="text-xl font-semibold text-zinc-100">{category.name}</h2>
-                    <span className="text-xs text-zinc-500">{items.length} เมนู</span>
+                  <div className="flex items-center justify-between border-b border-obsidian-800 pb-1.5">
+                    <h2 className="text-sm font-bold text-brand-500">{category.name}</h2>
+                    <span className="text-[11px] text-zinc-500">{items.length} เมนู</span>
                   </div>
 
-                  <div className="customer-menu-grid">
+                  <div className="grid grid-cols-2 gap-3">
                     {items.map((m) => (
-                      <div key={m.id} className="menu-card">
+                      <div key={m.id} className="rounded-2xl bg-obsidian-800 border border-obsidian-700 overflow-hidden flex flex-col justify-between">
                         {/* [TAG: LARGE_MENU_IMAGE] ภาพสินค้าใหญ่เต็มความกว้างการ์ด (อัตราส่วน 4:3) เด่นกว่าชื่อเมนู */}
-                        <div className="menu-photo">
+                        <div className="w-full aspect-[4/3] bg-obsidian-900 border-b border-dashed border-obsidian-700 flex items-center justify-center overflow-hidden">
                           {m.image_url ? (
-                            <img src={m.image_url.startsWith('/menus/') ? `${import.meta.env.BASE_URL}${m.image_url.slice(1)}` : m.image_url} alt={m.name} loading="lazy" className="w-full h-full object-cover" />
+                            <img src={m.image_url.startsWith('/menus/') ? import.meta.env.BASE_URL + m.image_url.slice(1) : m.image_url} alt={m.name} className="w-full h-full object-cover" />
                           ) : (
                             <div className="flex flex-col items-center gap-1 text-zinc-600">
                               <ImageIcon className="w-8 h-8" />
-                              <span className="text-xs">รูปอาหาร</span>
+                              <span className="text-[10px]">รูปอาหาร</span>
                             </div>
                           )}
                         </div>
 
-                        <div className="menu-card-content">
+                        <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
                           <div>
-                            <div className="font-semibold text-base leading-snug">{m.name}</div>
-                            <div className="text-lg text-zinc-100 font-semibold tabular-nums mt-2">฿{Number(m.price).toLocaleString()}</div>
+                            <div className="font-bold text-xs sm:text-sm leading-snug line-clamp-2">{m.name}</div>
+                            <div className="text-xs text-brand-500 font-bold tabular-nums mt-1">฿{Number(m.price).toLocaleString()}</div>
                           </div>
                           <button
                             type="button"
                             disabled={isLocked}
                             onClick={() => setPickMenu(m)}
-                            className="menu-add-button"
+                            className="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold disabled:opacity-40"
                           >
                             + เลือก
                           </button>
@@ -484,8 +479,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
         <button
           type="button"
           onClick={() => setShowCartModal(true)}
-          aria-label={`ตะกร้า ${cartCount} รายการ ฿${cartTotal.toLocaleString()}`}
-          className="customer-cart fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-xl shadow-brand-600/30 transition-transform active:scale-95"
+          aria-label={`ตะกร้า ${cartCount} รายการ`} className="customer-cart fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-xl shadow-brand-600/30 transition-transform active:scale-95"
         >
           <div className="relative">
             <ShoppingCart className="w-5 h-5" />
@@ -502,8 +496,8 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-base">ตะกร้าของคุณ ({cartCount} รายการ)</h3>
-              <button type="button" onClick={() => setShowCartModal(false)} aria-label="ปิดตะกร้า">
+              <h3 className="font-bold text-base">ตะกร้าของคุณ ({cartCount} รายการ)</h3>
+              <button type="button" onClick={() => setShowCartModal(false)}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -512,14 +506,14 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
               {cart.map((c) => (
                 <div key={c.key} className="p-3 rounded-xl bg-obsidian-800 flex items-start justify-between gap-2 text-xs">
                   <div className="min-w-0">
-                    <div className="font-semibold text-sm">
+                    <div className="font-bold text-sm">
                       {c.menu.name} × {c.qty}
                     </div>
                     {c.modNames.length > 0 && <div className="text-brand-500 mt-0.5">+{c.modNames.join(', ')}</div>}
                     {c.note && <div className="text-zinc-400 mt-0.5">หมายเหตุ: {c.note}</div>}
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-semibold tabular-nums">฿{(c.qty * (Number(c.menu.price) + c.modExtra)).toLocaleString()}</span>
+                    <span className="font-bold tabular-nums">฿{(c.qty * (Number(c.menu.price) + c.modExtra)).toLocaleString()}</span>
                     <button
                       type="button"
                       aria-label={`นำ ${c.menu.name} ออกจากตะกร้า`}
@@ -538,7 +532,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             </div>
 
             <div className="pt-3 border-t border-obsidian-700 space-y-3">
-              <div className="flex justify-between font-semibold text-base">
+              <div className="flex justify-between font-bold text-base">
                 <span>ยอดรวม</span>
                 <span className="text-brand-500 tabular-nums">฿{cartTotal.toLocaleString()}</span>
               </div>
@@ -546,7 +540,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 type="button"
                 onClick={handleSubmitCart}
                 disabled={submitting || isLocked || locating}
-                className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
               >
                 {locating
                   ? 'กำลังยืนยันตำแหน่ง...'
@@ -562,16 +556,16 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       {/* Pick Item + Modifiers Modal */}
       {pickMenu && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="font-semibold">{pickMenu.name}</h3>
-              <button type="button" onClick={() => setPickMenu(null)} aria-label="ปิดรายละเอียดอาหาร">
+              <h3 className="font-bold">{pickMenu.name}</h3>
+              <button type="button" onClick={() => setPickMenu(null)}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="w-full h-44 rounded-xl overflow-hidden bg-obsidian-800 border border-dashed border-obsidian-600 flex items-center justify-center">
               {pickMenu.image_url ? (
-                <img src={pickMenu.image_url.startsWith('/menus/') ? `${import.meta.env.BASE_URL}${pickMenu.image_url.slice(1)}` : pickMenu.image_url} alt={pickMenu.name} className="w-full h-full object-cover" />
+                <img src={pickMenu.image_url.startsWith('/menus/') ? import.meta.env.BASE_URL + pickMenu.image_url.slice(1) : pickMenu.image_url} alt={pickMenu.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center gap-1 text-zinc-500 text-xs">
                   <ImageIcon className="w-8 h-8" />
@@ -581,7 +575,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             </div>
             {(pickMenu.menu_modifiers || []).length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-zinc-400">ตัวเลือกเสริม</div>
+                <div className="text-xs font-bold text-zinc-400">ตัวเลือกเสริม</div>
                 {(pickMenu.menu_modifiers || []).map((mod) => (
                   <label key={mod.id} className="flex items-center justify-between p-2.5 rounded-xl bg-obsidian-800 text-xs cursor-pointer">
                     <span className="flex items-center gap-2">
@@ -594,7 +588,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                       />
                       <span>{mod.name}</span>
                     </span>
-                    <span className="text-brand-500 font-semibold">+฿{mod.extra_price}</span>
+                    <span className="text-brand-500 font-bold">+฿{mod.extra_price}</span>
                   </label>
                 ))}
               </div>
@@ -602,7 +596,6 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
-                aria-label="จำนวนอาหาร"
                 min={1}
                 max={MAX_QTY}
                 value={pickQty}
@@ -618,7 +611,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 className="col-span-2 px-3 py-2 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm"
               />
             </div>
-            <button type="button" onClick={handleAddToCart} className="w-full py-3 rounded-xl bg-brand-600 text-white font-semibold text-sm">
+            <button type="button" onClick={handleAddToCart} className="w-full py-3 rounded-xl bg-brand-600 text-white font-bold text-sm">
               เพิ่มลงตะกร้า
             </button>
           </div>
@@ -626,7 +619,7 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       )}
 
       {toast && (
-        <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto p-3 rounded-xl bg-brand-600 text-white text-xs font-semibold text-center shadow-lg z-40">
+        <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto p-3 rounded-xl bg-emerald-600 text-white text-xs font-bold text-center shadow-lg z-40">
           {toast}
         </div>
       )}
