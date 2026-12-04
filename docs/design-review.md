@@ -5,7 +5,7 @@ Approved direction: A for staff, B for customers. Retains the original black and
 - Staff: persistent navigation on desktop, compact navigation on phones, selected-table drawer with confirmed items and total, keyboard dismissal/focus restoration, consistent type and primary actions.
 - Customer: larger food photographs, readable horizontal menu cards, sticky categories and cart total. Category navigation respects reduced motion. Images under `/menus/` resolve under the GitHub Pages base path.
 - Shared: labelled login fields, sign-in progress/error feedback, data-loading placeholders and retry, empty states, focus rings and deeper orange behind white action text for contrast.
-- Artwork: awaiting the original uploaded logo file. See `src/assets/README.md`; current wordmark is a temporary text fallback.
+- Artwork: the original user-supplied JPG is included in `src/assets/athayasai-logo.jpg` and shared across login, staff and customer screens without altering it.
 
 ## Verify
 
