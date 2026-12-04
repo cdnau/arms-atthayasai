@@ -90,9 +90,6 @@
   .menu-card-content { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px 16px; }
   .menu-add-button { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px; color: #fff; background: #c2410c; font-size: .9375rem; font-weight: 500; }
   .menu-add-button:hover { background: #9a3412; }
-  .customer-cart { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: calc(100% - 48px); max-width: 912px; z-index: 40; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 16px 24px; background: #c2410c; color: #fff; border-radius: 12px; }
-  .customer-cart:disabled { opacity: 1; background: #272730; color: #a1a1aa; }
-  .customer-cart:hover:not(:disabled) { background: #9a3412; }
   @media (max-width: 1279px) { .table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 1023px) { .customer-menu-grid { grid-template-columns: 1fr; } }
   @media (max-width: 767px) {
@@ -117,9 +114,20 @@
     .table-drawer { height: auto; max-height: 90dvh; border-radius: 16px 16px 0 0; border-left: none; }
     .customer-container { padding: 24px 16px; }
     .customer-brand { gap: 16px; }
-    .customer-cart { width: calc(100% - 32px); padding: 16px 20px; }
     .menu-photo { width: 43%; min-height: 180px; }
     .menu-card-content { padding: 16px 12px; }
   }
   @media (max-width: 359px) { .staff-nav-item { min-width: 52px; font-size: 12px; } .menu-photo { width: 38%; } }
+}
+
+.customer-header .customer-logo { width: 48px; height: 48px; }
+@media (max-width: 767px) {
+  .customer-container { padding: 12px; }
+  .customer-header { padding-bottom: 4px; }
+  .customer-categories { margin-bottom: 8px; padding: 6px 0; }
+  .customer-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .menu-card { flex-direction: column; }
+  .menu-photo { width: 100%; min-height: 0; aspect-ratio: 4 / 3; }
+  .menu-card-content { padding: 10px; gap: 8px; }
+  .menu-card-content .text-lg { font-size: 1rem; margin-top: 2px; }
 }

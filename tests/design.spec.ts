@@ -65,7 +65,7 @@ test('customer menu, quantity/modifier pricing and cart removal', async ({page},
   const errors = await isolate(page);
   await page.goto('/?qr=TBL-01');
   await expect(page.getByText('ร้านอัธยาศัย • โต๊ะ 01')).toBeVisible();
-  await expect(page.locator('.customer-cart')).toBeDisabled();
+  await expect(page.locator('.customer-cart')).toHaveCount(0);
   await noOverflow(page);
   await page.screenshot({path:info.outputPath('customer.png'),fullPage:true});
   await page.getByRole('button',{name:'+ เลือก',exact:true}).click();
@@ -78,7 +78,7 @@ test('customer menu, quantity/modifier pricing and cart removal', async ({page},
   await noOverflow(page);
   await page.getByRole('button',{name:'นำ เอ็นไก่ทอด ออกจากตะกร้า'}).click();
   await expect(page.getByText('ตะกร้าของคุณ (3 รายการ)')).not.toBeVisible();
-  await expect(page.locator('.customer-cart')).toBeDisabled();
+  await expect(page.locator('.customer-cart')).toHaveCount(0);
   await page.getByRole('button',{name:/ประวัติออเดอร์/}).click();
   await expect(page.getByRole('button',{name:'ยืนยันตำแหน่ง',exact:true})).toBeVisible();
   expect(errors).toEqual([]);

@@ -10,6 +10,9 @@ import { OrderHistoryList } from './OrderHistoryList';
 
 // [TAG: QR_DEVICE_PASS] บัตรผ่านประจำรอบโต๊ะ ได้มาจากการยืนยันตำแหน่งว่าอยู่ในร้าน (migration 006)
 // เก็บใน localStorage ของเครื่องนี้เท่านั้น ปิดโต๊ะแล้วบัตรผ่านเก่าใช้ไม่ได้ทันที
+const beerPromo = 'โปรโมชั่นเบียร์ 3 ขวด';
+const categoryPriority = (name: string) => name === beerPromo ? 0 : ['เบียร์', 'เหล้า', 'เครื่องดื่มอื่นๆ'].includes(name) ? 2 : 1;
+
 const passKey = (tableCode: string) => `arms-qr-pass:${tableCode}`;
 const readStoredPass = (tableCode: string): string | null => {
   try {
@@ -230,7 +233,8 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       category: cat,
       items: menus.filter((m) => m.category_id === cat.id),
     }))
-    .filter((sec) => sec.items.length > 0);
+    .filter((sec) => sec.items.length > 0)
+    .sort((a, b) => categoryPriority(a.category.name) - categoryPriority(b.category.name));
 
   const handleAddToCart = () => {
     if (!pickMenu) return;
@@ -292,8 +296,8 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       <div className="customer-container">
         {/* Table Header Card */}
         <div className="customer-header space-y-4">
-          <div className="customer-brand"><BrandLogo /><div><p className="font-semibold text-xl">อัธยาศัย</p><p className="text-sm text-zinc-400">ATHAYASAI BAR & CHILL</p></div></div>
-          <div className="flex flex-wrap items-center justify-between gap-4">
+
+          <div className="flex flex-wrap items-center gap-2"><BrandLogo className="customer-logo" />
             <div>
               <div className="text-lg font-semibold">
                 {errorCode === 'TABLE_NOT_FOUND' ? 'ร้านอัธยาศัย • QR ไม่ถูกต้อง' : `ร้านอัธยาศัย • โต๊ะ ${tableNumber}`}
@@ -388,6 +392,18 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div ref={sliderRef} className="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {categorySections.map(({ category }) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => navigateToCategory(category.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                      activeCatId === category.id ? 'bg-brand-600 text-white' : category.name === beerPromo ? 'border border-brand-500 bg-brand-500/10 text-orange-300' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
+                    }`}
+                  >
+                    {category.name}
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={() => navigateToCategory('ALL')}
@@ -397,18 +413,6 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
                 >
                   ทั้งหมด
                 </button>
-                {categorySections.map(({ category }) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() => navigateToCategory(category.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
-                      activeCatId === category.id ? 'bg-brand-600 text-white' : 'bg-obsidian-800 border border-obsidian-700 text-zinc-300'
-                    }`}
-                  >
-                    {category.name}
-                  </button>
-                ))}
               </div>
               <button
                 type="button"
@@ -476,20 +480,20 @@ export const CustomerQrView: React.FC<CustomerQrViewProps> = ({ tableCode }) => 
       </div>
 
       {/* [TAG: FLOATING_CART_BTN] ปุ่มตะกร้าลอยมุมขวาล่างตลอดการเลื่อนหน้าจอ */}
-      {subTab === 'menu' && (
+      {subTab === 'menu' && cart.length > 0 && (
         <button
           type="button"
           onClick={() => setShowCartModal(true)}
-          disabled={cart.length === 0}
-          className="customer-cart"
+          aria-label={`ตะกร้า ${cartCount} รายการ ฿${cartTotal.toLocaleString()}`}
+          className="customer-cart fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-xl shadow-brand-600/30 transition-transform active:scale-95"
         >
           <div className="relative">
             <ShoppingCart className="w-5 h-5" />
-            <span className="sr-only">
+            <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
               {cartCount}
             </span>
           </div>
-          <span>ตะกร้า ({cartCount})</span><span className="ml-auto font-semibold tabular-nums">฿{cartTotal.toLocaleString()}</span>
+          <span className="text-sm font-bold tabular-nums">฿{cartTotal.toLocaleString()}</span>
         </button>
       )}
 
