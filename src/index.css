@@ -40,9 +40,9 @@
   .staff-nav-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 8px; text-align: left; color: var(--muted); font-size: .9375rem; min-height: 52px; }
   .staff-nav-item:hover { background: var(--raised); color: var(--text); }
   .staff-nav-item.is-active { background: #c2410c; color: #fff; }
-  .staff-nav-item.is-dashboard { background: #047857; color: #fff; border: 1px solid #059669; }
-  .staff-nav-item.is-dashboard:hover { background: #065f46; }
-  .staff-nav-item.is-dashboard.is-active { background: #065f46; border-color: #34d399; }
+  .staff-nav-item.is-dashboard { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+  .staff-nav-item.is-dashboard:hover { background: #a7f3d0; }
+  .staff-nav-item.is-dashboard.is-active { background: #047857; color: #fff; border-color: #059669; }
   .nav-count { margin-left: auto; font-size: .875rem; }
   .sidebar-account { margin-top: auto; padding-top: 32px; }
   .staff-identity { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 16px; font-size: .875rem; }
@@ -108,9 +108,9 @@
     .sidebar-account { grid-row: 1; grid-column: 2; margin: 0; padding: 0; align-self: center; }
     .staff-nav { grid-column: 1 / -1; flex-direction: row; gap: 4px; padding-bottom: 8px; overflow-x: auto; }
     .staff-nav-item { flex: 1; flex-direction: column; min-width: 60px; gap: 4px; padding: 8px 4px; border-radius: 8px; font-size: .875rem; position: relative; white-space: nowrap; }
-    .staff-nav-item.is-dashboard { background: #047857; color: #fff; border: 1px solid #059669; }
-  .staff-nav-item.is-dashboard:hover { background: #065f46; }
-  .staff-nav-item.is-dashboard.is-active { background: #065f46; border-color: #34d399; }
+    .staff-nav-item.is-dashboard { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+  .staff-nav-item.is-dashboard:hover { background: #a7f3d0; }
+  .staff-nav-item.is-dashboard.is-active { background: #047857; color: #fff; border-color: #059669; }
   .nav-count { position: absolute; right: 1px; top: 0; font-size: 12px; border-radius: 4px; background: var(--raised); color: var(--text); padding: 0 4px; }
     .staff-workspace { margin-left: 0; }
     .workspace-topbar { min-height: 52px; padding: 12px 20px; }
