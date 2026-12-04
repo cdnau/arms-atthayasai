@@ -92,7 +92,7 @@
   .menu-add-button:hover { background: #9a3412; }
   @media (max-width: 1279px) { .table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 1023px) { .customer-menu-grid { grid-template-columns: 1fr; } }
-  @media (max-width: 767px) {
+  @media (max-width: 735px) {
     .staff-sidebar { position: sticky; top: 0; width: 100%; padding: 12px 16px 0; border-right: none; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 12px; overflow: visible; }
     .sidebar-brand { margin: 0; }
     .sidebar-brand .brand-logo { width: 56px; height: 56px; }
@@ -134,3 +134,14 @@
   .customer-original .bg-brand-600 { background-color: #ea580c; }
   .customer-original .hover\:bg-brand-700:hover { background-color: #c2410c; }
 }
+
+@layer utilities {
+  .staff-classic .text-xs { font-size: .75rem; line-height: 1rem; }
+  .staff-classic .text-sm { font-size: .875rem; line-height: 1.25rem; }
+  .staff-classic .rounded-xl { border-radius: .75rem; }
+  .staff-classic .rounded-2xl { border-radius: 1rem; }
+  .staff-classic .bg-brand-600 { background-color: #ea580c; }
+  .staff-classic .hover\:bg-brand-700:hover { background-color: #c2410c; }
+}
+
+@media(min-width:736px) and (max-width:1023px){.staff-shell .staff-sidebar{width:176px}.staff-shell .staff-workspace{margin-left:176px}.staff-shell .staff-main{padding:20px}.staff-shell .table-tile{padding:12px}}

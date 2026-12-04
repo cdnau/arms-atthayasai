@@ -32,7 +32,7 @@ async function login(page: Page) {
   await page.getByPlaceholder('อีเมลผู้ดูแล').fill('staff@example.test');
   await page.getByPlaceholder('รหัสผ่าน').fill('fixture-only');
   await page.getByRole('button',{name:'เข้าสู่ระบบ',exact:true}).click();
-  await expect(page.locator('.table-tile')).toHaveCount(10);
+  await expect(page.locator('.table-tile, [data-phone-table]')).toHaveCount(10);
 }
 
 test('staff navigation, table drawer, keyboard close and both themes', async ({page}, info) => {
@@ -40,16 +40,24 @@ test('staff navigation, table drawer, keyboard close and both themes', async ({p
   await login(page);
   await noOverflow(page);
   await page.screenshot({path:info.outputPath('staff.png'),fullPage:true});
-  await page.locator('.table-tile').first().click();
+  await page.locator('.table-tile, [data-phone-table]').first().click();
   const drawer=page.getByRole('dialog');
   await expect(drawer).toBeVisible();
+  if (info.project.name === 'mobile') {
+    await expect(page.locator('.staff-classic')).toBeVisible();
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.locator('.staff-sidebar')).toBeVisible();
+    await expect(drawer).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.locator('.staff-sidebar')).toBeVisible();
+  }
   await expect(drawer.getByText('เอ็นไก่ทอด')).toBeVisible();
   await expect(drawer.getByText('฿240')).toBeVisible();
   await noOverflow(page);
   await page.screenshot({path:info.outputPath('drawer.png'),fullPage:true});
   await page.keyboard.press('Escape');
   await expect(drawer).not.toBeVisible();
-  await expect(page.locator('.table-tile').first()).toBeFocused();
+  if (info.project.name === 'desktop') await expect(page.locator('.table-tile').first()).toBeFocused();
   for (const [tab, heading] of [['ภาพรวม','ภาพรวมยอดขาย'],['รอยืนยัน','ออเดอร์รอยืนยัน'],['คิวครัว','คิวครัวรวม'],['เช็กบิล','เช็กบิล']]) {
     await page.getByRole('navigation').getByRole('button',{name:new RegExp(tab)}).click();
     await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();

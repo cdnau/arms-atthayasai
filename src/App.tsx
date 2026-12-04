@@ -1,3 +1,4 @@
+import { usePhoneLayout } from './usePhoneLayout';
 // [TAG: MAIN_APP] ตัวควบคุมหลักของระบบ ARMS ครบทุกหน้าจอ (รองรับ ?qr=TBL-XX และหน้าผู้ดูแลทั้ง 5 แท็บ)
 import React, { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
@@ -31,6 +32,7 @@ export default function App() {
 }
 
 function StaffApp() {
+  const phone = usePhoneLayout();
   const [darkMode, setDarkMode] = useState(true);
   const [activeTab, setActiveTab] = useState<StaffTab>('tables');
   const [billingSessionId, setBillingSessionId] = useState<string | null>(null);
@@ -121,6 +123,20 @@ function StaffApp() {
   if (authLoading) return <div className="app-loading" role="status">กำลังเชื่อมต่อระบบร้านอัธยาศัย…</div>;
 
   if (!sessionUser) {
+    if (phone) return (
+      <div className="staff-classic min-h-screen flex items-center justify-center p-4 bg-obsidian-950 text-zinc-100">
+        <form onSubmit={handleLogin} className="w-full max-w-sm p-6 rounded-2xl bg-obsidian-900 border border-obsidian-700 space-y-4">
+          <div className="text-center"><BrandLogo className="mx-auto mb-2" />
+            <div className="text-xl font-bold text-brand-500">ร้านอัธยาศัย ARMS</div>
+            <div className="text-xs text-zinc-400 mt-1">เข้าสู่ระบบผู้ดูแล (4 บัญชี)</div>
+          </div>
+          {authError && <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs">{authError}</div>}
+          <input type="email" aria-label="อีเมลผู้ดูแล" autoComplete="username" required placeholder="อีเมลผู้ดูแล" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm" />
+          <input type="password" aria-label="รหัสผ่าน" autoComplete="current-password" required placeholder="รหัสผ่าน" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm" />
+          <button type="submit" disabled={signingIn} className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">เข้าสู่ระบบ</button>
+        </form>
+      </div>
+    );
     return (
       <div className="login-page">
         <form onSubmit={handleLogin} className="login-form">
@@ -152,7 +168,7 @@ function StaffApp() {
     });
 
   return (
-    <div className="staff-shell">
+    <div className={phone ? "staff-classic min-h-screen" : "staff-shell"}>
       <Navbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -168,9 +184,9 @@ function StaffApp() {
         onLogout={() => supabase.auth.signOut()}
       />
 
-      <div className="staff-workspace">
-      <div className="workspace-topbar"><span>อัธยาศัย <span className="text-slate-500 dark:text-zinc-400">/ {staffTabs.find((tab) => tab.id === activeTab)?.label}</span></span><span className="text-sm text-slate-500 dark:text-zinc-400">ระบบจัดการร้าน</span></div>
-      <main id="main-content" className="staff-main">
+      <div className={phone ? undefined : "staff-workspace"}>
+      {!phone && <div className="workspace-topbar"><span>อัธยาศัย <span className="text-slate-500 dark:text-zinc-400">/ {staffTabs.find((tab) => tab.id === activeTab)?.label}</span></span><span className="text-sm text-slate-500 dark:text-zinc-400">ระบบจัดการร้าน</span></div>}
+      <main id="main-content" className={phone ? "max-w-6xl mx-auto px-3 py-5 pb-20" : "staff-main"}>
         {dataError && <div role="alert" className="data-alert"><span>{dataError}</span><button type="button" onClick={loadData}>ลองอีกครั้ง</button></div>}
         {dataLoading ? <div role="status" className="loading-grid">{Array.from({ length: 10 }, (_, i) => <div key={i} className="loading-tile" />)}<span className="sr-only">กำลังโหลดข้อมูลร้าน</span></div> : <>
 
