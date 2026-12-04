@@ -129,3 +129,22 @@ test('closed bill opens line prices and saves its owner name across reopening', 
   await expect(details.getByLabel('ชื่อเจ้าของบิล')).toHaveValue('คุณทดสอบ');
   await noOverflow(page);
 });
+
+test('table cancellation requires a reason and sends the waste choice only after confirmation',async ({page}) => {
+  await isolate(page);
+  let payload: Record<string,unknown> | undefined;
+  await page.route('**/rest/v1/rpc/cancel_table_session',route => {
+    payload=route.request().postDataJSON();
+    return route.fulfill({json:{ok:true}});
+  });
+  await login(page);
+  await page.locator('.table-tile, [data-phone-table]').first().click();
+  await page.getByRole('button',{name:'ยกเลิกโต๊ะ',exact:true}).click();
+  await expect(page.getByRole('button',{name:'ยืนยันยกเลิกโต๊ะ',exact:true})).toBeDisabled();
+  expect(payload).toBeUndefined();
+  await page.getByLabel('เหตุผลการยกเลิก').fill('ลูกค้าเปลี่ยนใจ');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button',{name:'ยืนยันยกเลิกโต๊ะ',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(payload).toEqual({p_session_id:'session-1',p_reason:'ลูกค้าเปลี่ยนใจ',p_is_waste:true});
+});

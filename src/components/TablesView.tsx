@@ -1,8 +1,10 @@
+import { CancelTableForm } from './CancelTableForm';
 import { usePhoneLayout } from '../usePhoneLayout';
 // [TAG: TABLES_VIEW] หน้าผังโต๊ะ 10 โต๊ะ: เปิดโต๊ะ, สั่งแทนลูกค้า, ดู QR ป้ายโต๊ะ, ดูประวัติออเดอร์, ย้ายโต๊ะ, รวมโต๊ะ
 import React, { useEffect, useRef, useState } from 'react';
 import { QrCode, PlusCircle, ClipboardList, Receipt, X } from 'lucide-react';
 import {
+  cancelTableSession,
   createStaffOrder,
   errorMessage,
   mergeTableSessions,
@@ -34,7 +36,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
   const phone = usePhoneLayout();
   const drawerRef = useRef<HTMLDivElement>(null);
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
-  const [modalMode, setModalMode] = useState<'actions' | 'qr' | 'history' | 'staffOrder'>('actions');
+  const [modalMode, setModalMode] = useState<'actions' | 'qr' | 'history' | 'staffOrder' | 'cancel'>('actions');
   const [staffMenuId, setStaffMenuId] = useState<string>('');
   const [staffQty, setStaffQty] = useState<number>(1);
   const [staffNote, setStaffNote] = useState<string>('');
@@ -214,6 +216,12 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     เปิดโต๊ะ {selectedTable.table_number}
                   </button>
                 </div>
+              ) : modalMode === 'cancel' ? (
+                <CancelTableForm busy={busy} onBack={() => setModalMode('actions')} onConfirm={(reason, waste) => runAction(async () => {
+                  await cancelTableSession(activeSession.id, reason, waste);
+                  onNotify('ยกเลิกโต๊ะเรียบร้อย');
+                  setSelectedTable(null);
+                })} />
               ) : modalMode === 'qr' ? (
                 <div className="space-y-4 text-center">
                   <div className="p-4 rounded-2xl bg-slate-100 dark:bg-obsidian-800 space-y-2">
@@ -320,6 +328,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
                       <Receipt className="w-4 h-4" /> เช็กบิล
                     </button>
                   </div>
+
+                  <button type="button" onClick={() => setModalMode('cancel')} className="w-full py-3 rounded-xl border border-rose-600 text-rose-500">ยกเลิกโต๊ะ</button>
 
                   {freeTables.length > 0 && (
                     <div className="pt-3 border-t border-slate-200 dark:border-obsidian-700 space-y-2">
@@ -510,6 +520,12 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     เปิดโต๊ะ {selectedTable.table_number}
                   </button>
                 </div>
+              ) : modalMode === 'cancel' ? (
+                <CancelTableForm busy={busy} onBack={() => setModalMode('actions')} onConfirm={(reason, waste) => runAction(async () => {
+                  await cancelTableSession(activeSession.id, reason, waste);
+                  onNotify('ยกเลิกโต๊ะเรียบร้อย');
+                  setSelectedTable(null);
+                })} />
               ) : modalMode === 'qr' ? (
                 <div className="space-y-4 text-center">
                   <div className="p-4 rounded-2xl bg-slate-100 dark:bg-obsidian-800 space-y-2">
@@ -621,6 +637,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
                       <Receipt className="w-4 h-4" /> เช็กบิล
                     </button>
                   </div>
+
+                  <button type="button" onClick={() => setModalMode('cancel')} className="w-full py-3 rounded-xl border border-rose-600 text-rose-500">ยกเลิกโต๊ะ</button>
 
                   {freeTables.length > 0 && (
                     <div className="pt-3 border-t border-slate-200 dark:border-obsidian-700 space-y-2">

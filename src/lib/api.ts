@@ -179,3 +179,17 @@ export async function sendQrServiceRequestRpc(tableCode: string, requestType: st
   if (error) throw error;
   return data as { ok: boolean; error?: string };
 }
+
+export async function cancelTableSession(sessionId: string, reason: string, isWaste: boolean) {
+  const { data, error } = await supabase.rpc('cancel_table_session', {
+    p_session_id: sessionId,
+    p_reason: reason,
+    p_is_waste: isWaste,
+  });
+  if (error) {
+    if (error.message.includes('PAYMENT_EXISTS')) throw new Error('โต๊ะนี้มีการชำระเงินแล้ว กรุณาจัดการผ่านหน้าเช็กบิล');
+    if (error.message.includes('SESSION_NOT_OPEN')) throw new Error('โต๊ะนี้ถูกปิดหรือย้ายแล้ว กรุณาโหลดข้อมูลใหม่');
+    throw error;
+  }
+  if (!data?.ok) throw new Error('ยกเลิกโต๊ะไม่สำเร็จ');
+}
