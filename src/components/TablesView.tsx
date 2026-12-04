@@ -463,7 +463,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 setMergeTargetSessionId(otherOpenSessions[0]?.id || '');
                 setStaffMenuId(availableMenus[0]?.id || '');
               }}
-              className={`table-tile ${pending > 0 ? 'needs-attention' : ''} ${selectedTable?.id === tbl.id ? 'is-selected' : ''}`}
+              className={`table-tile table-open ${pending > 0 ? 'needs-attention' : ''} ${selectedTable?.id === tbl.id ? 'is-selected' : ''}`}
               aria-pressed={selectedTable?.id === tbl.id}
             >
               <div className="flex flex-col items-start gap-3 w-full">

@@ -116,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab, staffNam
         const count = id === 'dashboard' ? undefined : badges[id];
         return (
           <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
-            className={`staff-nav-item ${activeTab === id ? 'is-active' : ''}`} onClick={() => onSelectTab(id)}>
+            className={`staff-nav-item ${id === 'dashboard' ? 'is-dashboard' : ''} ${activeTab === id ? 'is-active' : ''}`} onClick={() => onSelectTab(id)}>
             <Icon size={20} strokeWidth={1.75} /><span>{label}</span>
             {count !== undefined && count > 0 && <span className="nav-count tabular-nums">{count}</span>}
           </button>
