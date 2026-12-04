@@ -101,6 +101,7 @@ export interface Bill {
   id: string;
   session_id: string;
   bill_number: string;
+  customer_name?: string | null;
   subtotal: number;
   discount_type: DiscountType;
   discount_value: number;

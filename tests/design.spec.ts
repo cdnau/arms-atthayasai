@@ -100,3 +100,32 @@ test('login has labelled inputs and required validation', async ({page}) => {
   await expect(page.getByLabel('รหัสผ่าน')).toHaveAttribute('type','password');
   await noOverflow(page);
 });
+
+test('closed bill opens line prices and saves its owner name across reopening', async ({page}) => {
+  await isolate(page);
+  let owner = '';
+  const bill = {id:'bill-closed',session_id:'session-1',bill_number:'ARMS-legacy',subtotal:240,discount_amount:20,total:220,paid_at:new Date().toISOString(),status:'PAID',payments:[]};
+  await page.route(/https:\/\/[^/]+\.supabase\.co\/rest\/v1\/bills\?/,async route => {
+    const request = route.request();
+    if(request.method()==='PATCH') {
+      owner=request.postDataJSON().customer_name || '';
+      return route.fulfill({json:{id:bill.id}});
+    }
+    const single=request.headers().accept?.includes('vnd.pgrst.object');
+    return route.fulfill({json:single ? {...bill,customer_name:owner} : [{...bill,customer_name:owner}]});
+  });
+  await login(page);
+  await page.getByRole('navigation').getByRole('button',{name:/ภาพรวม/}).click();
+  await page.getByRole('button',{name:/ARMS-legacy/}).click();
+  const details=page.getByRole('dialog',{name:bill.bill_number});
+  await expect(details.getByText('เอ็นไก่ทอด')).toBeVisible();
+  await expect(details.getByText('2 × ฿120')).toBeVisible();
+  await expect(details.getByText('฿220')).toBeVisible();
+  await details.getByLabel('ชื่อเจ้าของบิล').fill('คุณทดสอบ');
+  await details.getByRole('button',{name:'บันทึกชื่อ',exact:true}).click();
+  await expect(details.getByRole('status')).toHaveText('บันทึกชื่อแล้ว');
+  await details.getByRole('button',{name:'ปิด',exact:true}).click();
+  await page.getByRole('button',{name:/ARMS-legacy/}).click();
+  await expect(details.getByLabel('ชื่อเจ้าของบิล')).toHaveValue('คุณทดสอบ');
+  await noOverflow(page);
+});

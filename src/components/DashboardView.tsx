@@ -118,6 +118,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button type="button" onClick={() => setSelectedBill(b)} key={b.id} className="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
               <div>
                 <div className="font-bold">{b.bill_number}</div>
+                {b.customer_name && <div className="text-sm">{b.customer_name}</div>}
                 <div className="text-slate-500 dark:text-zinc-400">
                   {(b.payments || []).map((p) => `${p.method === 'CASH' ? 'เงินสด' : 'โอน'} ฿${p.amount}`).join(' + ')}
                 </div>
@@ -198,6 +199,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button type="button" onClick={() => setSelectedBill(b)} key={b.id} className="w-full text-left p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
               <div>
                 <div className="font-semibold">{b.bill_number}</div>
+                {b.customer_name && <div className="text-sm">{b.customer_name}</div>}
                 <div className="text-slate-500 dark:text-zinc-400">
                   {(b.payments || []).map((p) => `${p.method === 'CASH' ? 'เงินสด' : 'โอน'} ฿${p.amount}`).join(' + ')}
                 </div>
