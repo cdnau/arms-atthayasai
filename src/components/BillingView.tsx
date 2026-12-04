@@ -142,9 +142,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div className="space-y-6"><h1>เช็กบิล</h1><div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-4 space-y-3">
-        <h2 className="text-sm font-bold text-slate-500 dark:text-zinc-400">เลือกโต๊ะเช็กบิล</h2>
+        <h2 className="text-sm font-semibold text-slate-500 dark:text-zinc-400">เลือกโต๊ะเช็กบิล</h2>
         <div className="space-y-2">
           {activeSessions.map((s) => (
             <button
@@ -158,12 +158,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
               }`}
             >
               <div>
-                <div className="font-bold text-sm">{getSessionLabel(s)}</div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <div className="font-semibold text-sm">{getSessionLabel(s)}</div>
+                <div className="text-xs text-slate-500 dark:text-zinc-400">
                   {s.status === 'BILLING' ? 'กำลังเช็กบิล' : 'เปิดอยู่'}
                 </div>
               </div>
-              <div className="font-bold text-brand-500 tabular-nums">
+              <div className="font-semibold text-brand-500 tabular-nums">
                 ฿{orders.filter((o) => o.session_id === s.id && o.status === 'CONFIRMED').reduce((sum, o) => sum + getOrderTotal(o), 0).toLocaleString()}
               </div>
             </button>
@@ -172,10 +172,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
         {/* Paid Bills + Refund */}
         <div className="pt-4 space-y-2">
-          <h2 className="text-sm font-bold text-slate-500 dark:text-zinc-400">บิลที่ชำระแล้ว ({bills.filter((b) => b.status === 'PAID').length})</h2>
+          <h2 className="text-sm font-semibold text-slate-500 dark:text-zinc-400">บิลที่ชำระแล้ว ({bills.filter((b) => b.status === 'PAID').length})</h2>
           {bills.filter((b) => b.status === 'PAID').slice(0, 5).map((b) => (
             <div key={b.id} className="p-3 rounded-xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 text-xs space-y-1">
-              <div className="flex justify-between font-bold">
+              <div className="flex justify-between font-semibold">
                 <span>{b.bill_number}</span>
                 <span className="text-emerald-500">฿{Number(b.total).toLocaleString()}</span>
               </div>
@@ -204,19 +204,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
           <div className="rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 p-5 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-obsidian-700">
               <div>
-                <div className="text-lg font-bold">{getSessionLabel(selSession)}</div>
+                <div className="text-lg font-semibold">{getSessionLabel(selSession)}</div>
                 <div className="text-xs text-slate-500 dark:text-zinc-400">
                   {selSession.status === 'BILLING' ? 'ล็อกบิลแล้ว (ลูกค้าสั่งเพิ่มไม่ได้)' : 'เปิดโต๊ะปกติ'}
                 </div>
               </div>
-              <button type="button" onClick={handleToggleLock} className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-obsidian-700 text-xs font-bold">
+              <button type="button" onClick={handleToggleLock} className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-obsidian-700 text-xs font-semibold">
                 {selSession.status === 'BILLING' ? 'ปลดล็อกบิล' : 'ล็อกบิล (BILLING)'}
               </button>
             </div>
 
             <div className="space-y-2">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">รายการที่ยืนยันแล้ว ({confirmedItems.length})</span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">รายการที่ยืนยันแล้ว ({confirmedItems.length})</span>
                 <button type="button" onClick={() => setShowHistoryModal(true)} className="text-xs font-semibold text-brand-500 hover:underline">
                   ดูประวัติแยกตามโต๊ะต้นทาง
                 </button>
@@ -258,7 +258,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         setCashAmount(total - half);
                       }
                     }}
-                    className={`py-2 rounded-xl text-xs font-bold border ${payMode === m ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-300 dark:border-obsidian-700'}`}
+                    className={`py-2 rounded-xl text-xs font-semibold border ${payMode === m ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-300 dark:border-obsidian-700'}`}
                   >
                     {m === 'CASH' ? 'เงินสด' : m === 'TRANSFER' ? 'เงินโอน' : 'จ่ายผสม'}
                   </button>
@@ -272,12 +272,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-obsidian-700 flex justify-between text-lg font-bold">
+            <div className="pt-3 border-t border-slate-200 dark:border-obsidian-700 flex justify-between text-lg font-semibold">
               <span>ยอดสุทธิ</span>
               <span className="text-brand-500 tabular-nums">฿{total.toLocaleString()}</span>
             </div>
 
-            <button type="button" onClick={handleOpenConfirm} className="w-full min-h-[48px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+            <button type="button" onClick={handleOpenConfirm} className="w-full min-h-[48px] py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm">
               รับชำระเงิน ฿{total.toLocaleString()} และปิดโต๊ะ
             </button>
           </div>
@@ -289,12 +289,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base">ยืนยันการรับชำระเงินและปิดโต๊ะ</h3>
+              <h3 className="font-semibold text-base">ยืนยันการรับชำระเงินและปิดโต๊ะ</h3>
               <button type="button" onClick={() => setShowConfirmModal(false)}><X className="w-4 h-4" /></button>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-obsidian-800 space-y-1.5 text-sm">
-              <div className="flex justify-between"><span>โต๊ะ</span><span className="font-bold">{getSessionLabel(selSession)}</span></div>
-              <div className="flex justify-between"><span>ยอดรับชำระสุทธิ</span><span className="font-bold text-emerald-500">฿{total.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span>โต๊ะ</span><span className="font-semibold">{getSessionLabel(selSession)}</span></div>
+              <div className="flex justify-between"><span>ยอดรับชำระสุทธิ</span><span className="font-semibold text-emerald-500">฿{total.toLocaleString()}</span></div>
               <div className="flex justify-between text-xs">
                 <span>วิธีชำระ</span>
                 <span className="font-semibold">
@@ -304,8 +304,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
             <p className="text-xs text-amber-500">เมื่อยืนยันแล้ว ระบบจะปิดโต๊ะและเพิกถอน Session ของลูกค้าชุดนี้ทันที</p>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setShowConfirmModal(false)} className="py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-700 font-bold text-sm">กลับไปตรวจสอบ</button>
-              <button type="button" disabled={busy} onClick={handleFinalizePayment} className="py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">ยืนยันรับชำระและปิดโต๊ะ</button>
+              <button type="button" onClick={() => setShowConfirmModal(false)} className="py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-700 font-semibold text-sm">กลับไปตรวจสอบ</button>
+              <button type="button" disabled={busy} onClick={handleFinalizePayment} className="py-2.5 rounded-xl bg-brand-600 text-white font-semibold text-sm">ยืนยันรับชำระและปิดโต๊ะ</button>
             </div>
           </div>
         </div>
@@ -315,13 +315,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-obsidian-700 p-5 space-y-3 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm">ประวัติออเดอร์ — {getSessionLabel(selSession)}</h3>
+              <h3 className="font-semibold text-sm">ประวัติออเดอร์ — {getSessionLabel(selSession)}</h3>
               <button type="button" onClick={() => setShowHistoryModal(false)}><X className="w-4 h-4" /></button>
             </div>
             <OrderHistoryList orders={sessionOrders} tables={tables} />
           </div>
         </div>
       )}
-    </div>
+    </div></div>
   );
 };

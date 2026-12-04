@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:design": "playwright test --config playwright.design.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.0",

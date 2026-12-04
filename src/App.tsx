@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { confirmOrder, errorMessage, rejectOrder } from './lib/api';
-import { Navbar, type StaffTab } from './components/Navbar';
+import { BrandLogo } from './components/BrandLogo';
+import { Navbar, staffTabs, type StaffTab } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { ApprovalsView } from './components/ApprovalsView';
 import { TablesView } from './components/TablesView';
@@ -37,6 +38,10 @@ function StaffApp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(true);
+  const [signingIn, setSigningIn] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [dataError, setDataError] = useState('');
   const [toast, setToast] = useState('');
 
   const [tables, setTables] = useState<RestaurantTable[]>([]);
@@ -56,7 +61,7 @@ function StaffApp() {
   }, [darkMode]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSessionUser(data.session?.user ?? null));
+    supabase.auth.getSession().then(({ data }) => setSessionUser(data.session?.user ?? null)).catch(() => setAuthError('เชื่อมต่อไม่สำเร็จ กรุณาลองอีกครั้ง')).finally(() => setAuthLoading(false));
     const { data: sub } = supabase.auth.onAuthStateChange((_ev, sess) => {
       setSessionUser(sess?.user ?? null);
     });
@@ -64,20 +69,26 @@ function StaffApp() {
   }, []);
 
   const loadData = async () => {
-    const [tRes, sRes, mRes, oRes, bRes, srRes] = await Promise.all([
-      supabase.from('restaurant_tables').select('*').order('table_number'),
-      supabase.from('table_sessions').select('*, session_tables(*)').order('opened_at', { ascending: false }),
-      supabase.from('menu_items').select('*, menu_modifiers(*)').order('name'),
-      supabase.from('orders').select('*, order_items(*, order_item_modifiers(*))').order('created_at', { ascending: false }),
-      supabase.from('bills').select('*, payments(*), refunds(*)').order('created_at', { ascending: false }),
-      supabase.from('service_requests').select('*').order('created_at', { ascending: false }),
-    ]);
-    if (tRes.data) setTables(tRes.data as RestaurantTable[]);
-    if (sRes.data) setSessions(sRes.data as TableSession[]);
-    if (mRes.data) setMenus(mRes.data as MenuItem[]);
-    if (oRes.data) setOrders(oRes.data as Order[]);
-    if (bRes.data) setBills(bRes.data as Bill[]);
-    if (srRes.data) setServiceRequests(srRes.data as ServiceRequest[]);
+    setDataError('');
+    try {
+      const [tRes, sRes, mRes, oRes, bRes, srRes] = await Promise.all([
+        supabase.from('restaurant_tables').select('*').order('table_number'),
+        supabase.from('table_sessions').select('*, session_tables(*)').order('opened_at', { ascending: false }),
+        supabase.from('menu_items').select('*, menu_modifiers(*)').order('name'),
+        supabase.from('orders').select('*, order_items(*, order_item_modifiers(*))').order('created_at', { ascending: false }),
+        supabase.from('bills').select('*, payments(*), refunds(*)').order('created_at', { ascending: false }),
+        supabase.from('service_requests').select('*').order('created_at', { ascending: false }),
+      ]);
+      if ([tRes, sRes, mRes, oRes, bRes, srRes].some((r) => r.error)) setDataError('โหลดข้อมูลไม่ครบ กรุณาลองอีกครั้ง');
+      if (tRes.data) setTables(tRes.data as RestaurantTable[]);
+      if (sRes.data) setSessions(sRes.data as TableSession[]);
+      if (mRes.data) setMenus(mRes.data as MenuItem[]);
+      if (oRes.data) setOrders(oRes.data as Order[]);
+      if (bRes.data) setBills(bRes.data as Bill[]);
+      if (srRes.data) setServiceRequests(srRes.data as ServiceRequest[]);
+    } catch {
+      setDataError('เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+    } finally { setDataLoading(false); }
   };
 
   useEffect(() => {
@@ -99,22 +110,27 @@ function StaffApp() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setAuthError(error.message);
+    setSigningIn(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setAuthError('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอีเมลและรหัสผ่าน');
+    } catch { setAuthError('เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง'); }
+    finally { setSigningIn(false); }
   };
+
+  if (authLoading) return <div className="app-loading" role="status">กำลังเชื่อมต่อระบบร้านอัธยาศัย…</div>;
 
   if (!sessionUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian-950 text-zinc-100">
-        <form onSubmit={handleLogin} className="w-full max-w-sm p-6 rounded-2xl bg-obsidian-900 border border-obsidian-700 space-y-4">
-          <div className="text-center">
-            <div className="text-xl font-bold text-brand-500">ร้านอัธยาศัย ARMS</div>
-            <div className="text-xs text-zinc-400 mt-1">เข้าสู่ระบบผู้ดูแล (4 บัญชี)</div>
-          </div>
-          {authError && <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs">{authError}</div>}
-          <input type="email" required placeholder="อีเมลผู้ดูแล" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm" />
-          <input type="password" required placeholder="รหัสผ่าน" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-800 border border-obsidian-700 text-sm" />
-          <button type="submit" className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">เข้าสู่ระบบ</button>
+      <div className="login-page">
+        <form onSubmit={handleLogin} className="login-form">
+          <BrandLogo className="login-logo" />
+          <div><p className="login-eyebrow">ร้านอัธยาศัย ARMS</p><h1>เข้าสู่ระบบพนักงาน</h1><p className="text-zinc-400 mt-2">จัดการโต๊ะ ออเดอร์ และการชำระเงิน</p></div>
+          {authError && <div role="alert" className="p-3 rounded-xl bg-rose-500/10 text-rose-300 text-sm">{authError}</div>}
+          <label className="field-label">อีเมลผู้ดูแล<input type="email" autoComplete="username" required placeholder="อีเมลผู้ดูแล" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field-label">รหัสผ่าน<input type="password" autoComplete="current-password" required placeholder="รหัสผ่าน" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <button type="submit" disabled={signingIn} className="primary-button w-full">{signingIn ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</button>
+          <p className="text-sm text-zinc-400 text-center">ATHAYASAI BAR & CHILL</p>
         </form>
       </div>
     );
@@ -136,7 +152,7 @@ function StaffApp() {
     });
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="staff-shell">
       <Navbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -152,7 +168,12 @@ function StaffApp() {
         onLogout={() => supabase.auth.signOut()}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-5 pb-20">
+      <div className="staff-workspace">
+      <div className="workspace-topbar"><span>อัธยาศัย <span className="text-slate-500 dark:text-zinc-400">/ {staffTabs.find((tab) => tab.id === activeTab)?.label}</span></span><span className="text-sm text-slate-500 dark:text-zinc-400">ระบบจัดการร้าน</span></div>
+      <main id="main-content" className="staff-main">
+        {dataError && <div role="alert" className="data-alert"><span>{dataError}</span><button type="button" onClick={loadData}>ลองอีกครั้ง</button></div>}
+        {dataLoading ? <div role="status" className="loading-grid">{Array.from({ length: 10 }, (_, i) => <div key={i} className="loading-tile" />)}<span className="sr-only">กำลังโหลดข้อมูลร้าน</span></div> : <>
+
         {activeTab === 'dashboard' && (
           <DashboardView bills={bills} activeSessionCount={activeSessions.length} unbilledTotal={unbilledTotal} />
         )}
@@ -223,10 +244,12 @@ function StaffApp() {
             onNotify={notify}
           />
         )}
+        </>}
       </main>
+      </div>
 
       {toast && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-50 px-4 py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold shadow-lg">
+        <div role="status" className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-50 px-4 py-3 rounded-xl bg-obsidian-800 border border-obsidian-700 text-white text-sm font-semibold shadow-lg">
           {toast}
         </div>
       )}

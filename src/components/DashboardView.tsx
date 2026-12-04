@@ -49,7 +49,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold">ภาพรวมยอดขาย (Dashboard)</h1>
+          <h1 className="text-lg font-semibold">ภาพรวมยอดขาย</h1>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             โต๊ะเปิดอยู่ตอนนี้ {activeSessionCount} / 10 โต๊ะ
           </p>
@@ -66,8 +66,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={t.id}
                 type="button"
                 onClick={() => setPeriod(t.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  period === t.id ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-zinc-400'
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                  period === t.id ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-zinc-400'
                 }`}
               >
                 {t.label}
@@ -84,39 +84,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-white dark:bg-obsidian-800 border border-emerald-500/30">
+        <div className="p-4 rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700">
           <div className="text-xs text-slate-500 dark:text-zinc-400">รายได้สุทธิ</div>
-          <div className="text-2xl font-bold text-emerald-500 tabular-nums">฿{netRevenue.toLocaleString()}</div>
+          <div className="text-2xl font-semibold text-brand-500 tabular-nums">฿{netRevenue.toLocaleString()}</div>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700">
           <div className="text-xs text-slate-500 dark:text-zinc-400">ยอดค้างชำระในร้าน</div>
-          <div className="text-2xl font-bold text-amber-500 tabular-nums">฿{unbilledTotal.toLocaleString()}</div>
+          <div className="text-2xl font-semibold text-slate-900 dark:text-zinc-100 tabular-nums">฿{unbilledTotal.toLocaleString()}</div>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700">
           <div className="text-xs text-slate-500 dark:text-zinc-400">รับชำระเงินสด</div>
-          <div className="text-2xl font-bold text-brand-500 tabular-nums">฿{cashTotal.toLocaleString()}</div>
+          <div className="text-2xl font-semibold text-brand-500 tabular-nums">฿{cashTotal.toLocaleString()}</div>
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700">
           <div className="text-xs text-slate-500 dark:text-zinc-400">รับชำระเงินโอน</div>
-          <div className="text-2xl font-bold text-sky-500 tabular-nums">฿{transferTotal.toLocaleString()}</div>
+          <div className="text-2xl font-semibold text-slate-900 dark:text-zinc-100 tabular-nums">฿{transferTotal.toLocaleString()}</div>
         </div>
       </div>
 
       <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-obsidian-800 border border-slate-200 dark:border-obsidian-700 space-y-3">
-        <h2 className="font-bold text-sm flex items-center gap-2">
-          <Receipt className="w-4 h-4 text-emerald-500" />
+        <h2 className="font-semibold text-sm flex items-center gap-2">
+          <Receipt className="w-4 h-4 text-brand-500" />
           รายการบิลที่ปิดแล้ว ({filteredBills.length})
         </h2>
         <div className="space-y-2">
+          {filteredBills.length === 0 && <div className="empty-state">ยังไม่มีบิลที่ชำระแล้วในช่วงเวลานี้</div>}
           {filteredBills.map((b) => (
             <div key={b.id} className="p-3 rounded-xl bg-slate-100 dark:bg-obsidian-900 flex items-center justify-between text-xs">
               <div>
-                <div className="font-bold">{b.bill_number}</div>
+                <div className="font-semibold">{b.bill_number}</div>
                 <div className="text-slate-500 dark:text-zinc-400">
                   {(b.payments || []).map((p) => `${p.method === 'CASH' ? 'เงินสด' : 'โอน'} ฿${p.amount}`).join(' + ')}
                 </div>
               </div>
-              <div className="font-bold text-emerald-500 tabular-nums text-sm">฿{Number(b.total).toLocaleString()}</div>
+              <div className="font-semibold text-brand-500 tabular-nums text-sm">฿{Number(b.total).toLocaleString()}</div>
             </div>
           ))}
         </div>
